@@ -1,0 +1,84 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 亮色磨砂玻璃（Acrylic Backdrop + 通透磨砂玻璃层） -->
+    <SolidColorBrush x:Key="WindowBg" Color="#68F2F4F8" />
+    <LinearGradientBrush x:Key="WindowSheenBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#58FFFFFF" Offset="0" />
+        <GradientStop Color="#12FFFFFF" Offset="0.45" />
+        <GradientStop Color="#36FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="SidebarBg" Color="#48FFFFFF" />
+    <SolidColorBrush x:Key="SurfaceBg" Color="#8CFFFFFF" />
+    <SolidColorBrush x:Key="SurfaceSubtleBg" Color="#58FFFFFF" />
+    <SolidColorBrush x:Key="SurfaceHoverBg" Color="#B8FFFFFF" />
+    <SolidColorBrush x:Key="SurfaceActiveBg" Color="#B4FFFFFF" />
+    <SolidColorBrush x:Key="InputBg" Color="#7EFFFFFF" />
+    <SolidColorBrush x:Key="InputFocusBg" Color="#DDFFFFFF" />
+
+    <SolidColorBrush x:Key="BorderSubtle" Color="#16000000" />
+    <SolidColorBrush x:Key="BorderDefault" Color="#22000000" />
+    <SolidColorBrush x:Key="BorderStrong" Color="#44000000" />
+    <SolidColorBrush x:Key="GlassHighlight" Color="#A6FFFFFF" />
+
+    <SolidColorBrush x:Key="TextPrimary" Color="#09090B" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#52525B" />
+    <SolidColorBrush x:Key="TextMuted" Color="#71717A" />
+
+    <!-- 主按钮：纯黑底白字（玻璃质感上的高对比点睛） -->
+    <SolidColorBrush x:Key="PrimaryBg" Color="#09090B" />
+    <SolidColorBrush x:Key="PrimaryBgHover" Color="#27272A" />
+    <SolidColorBrush x:Key="PrimaryBgPressed" Color="#3F3F46" />
+    <SolidColorBrush x:Key="PrimaryFg" Color="#FFFFFF" />
+
+    <SolidColorBrush x:Key="SecondaryBg" Color="#88FFFFFF" />
+    <SolidColorBrush x:Key="SecondaryBgHover" Color="#CCFFFFFF" />
+    <SolidColorBrush x:Key="SecondaryFg" Color="#09090B" />
+
+    <SolidColorBrush x:Key="TitleBtnHoverBg" Color="#18000000" />
+    <SolidColorBrush x:Key="NavHoverBg" Color="#5CFFFFFF" />
+    <SolidColorBrush x:Key="NavActiveBg" Color="#B8FFFFFF" />
+    <SolidColorBrush x:Key="NavActiveBorder" Color="#1C000000" />
+    <SolidColorBrush x:Key="NavIndicator" Color="#09090B" />
+
+    <SolidColorBrush x:Key="ToggleTrackOff" Color="#28000000" />
+    <SolidColorBrush x:Key="ToggleTrackOn" Color="#09090B" />
+    <SolidColorBrush x:Key="ToggleKnobOff" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ToggleKnobOn" Color="#FFFFFF" />
+
+    <SolidColorBrush x:Key="SegmentBg" Color="#52FFFFFF" />
+    <SolidColorBrush x:Key="SegmentActiveBg" Color="#DCFFFFFF" />
+    <SolidColorBrush x:Key="SegmentActiveFg" Color="#09090B" />
+
+    <SolidColorBrush x:Key="TagBg" Color="#6CFFFFFF" />
+    <SolidColorBrush x:Key="TagBorder" Color="#1C000000" />
+    <SolidColorBrush x:Key="FooterBg" Color="#42FFFFFF" />
+    <SolidColorBrush x:Key="TooltipBg" Color="#F2FFFFFF" />
+
+    <SolidColorBrush x:Key="ScrollThumbBg" Color="#28000000" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBg" Color="#48000000" />
+    <SolidColorBrush x:Key="SelectionBrush" Color="#24000000" />
+
+    <!-- 状态语义色 -->
+    <SolidColorBrush x:Key="Success" Color="#059669" />
+    <SolidColorBrush x:Key="SuccessSoft" Color="#22059669" />
+    <SolidColorBrush x:Key="SuccessBorder" Color="#40059669" />
+    <SolidColorBrush x:Key="SuccessText" Color="#047857" />
+
+    <SolidColorBrush x:Key="Danger" Color="#DC2626" />
+    <SolidColorBrush x:Key="DangerHover" Color="#B91C1C" />
+    <SolidColorBrush x:Key="DangerSoft" Color="#1CDC2626" />
+    <SolidColorBrush x:Key="DangerBorder" Color="#38DC2626" />
+    <SolidColorBrush x:Key="DangerText" Color="#B91C1C" />
+
+    <SolidColorBrush x:Key="Warn" Color="#D97706" />
+    <SolidColorBrush x:Key="WarnSoft" Color="#20D97706" />
+    <SolidColorBrush x:Key="WarnText" Color="#B45309" />
+
+    <SolidColorBrush x:Key="InfoSoft" Color="#12000000" />
+    <SolidColorBrush x:Key="InfoText" Color="#52525B" />
+
+    <SolidColorBrush x:Key="LogoBg" Color="#09090B" />
+    <SolidColorBrush x:Key="LogoFg" Color="#FFFFFF" />
+
+</ResourceDictionary>

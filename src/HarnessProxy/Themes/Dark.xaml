@@ -1,0 +1,80 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 纯黑暗色（Vercel / Geist 极简黑） -->
+    <SolidColorBrush x:Key="WindowBg" Color="#000000" />
+    <SolidColorBrush x:Key="WindowSheenBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="SidebarBg" Color="#050505" />
+    <SolidColorBrush x:Key="SurfaceBg" Color="#0A0A0A" />
+    <SolidColorBrush x:Key="SurfaceSubtleBg" Color="#070707" />
+    <SolidColorBrush x:Key="SurfaceHoverBg" Color="#111113" />
+    <SolidColorBrush x:Key="SurfaceActiveBg" Color="#18181B" />
+    <SolidColorBrush x:Key="InputBg" Color="#050505" />
+    <SolidColorBrush x:Key="InputFocusBg" Color="#0A0A0A" />
+
+    <SolidColorBrush x:Key="BorderSubtle" Color="#18181B" />
+    <SolidColorBrush x:Key="BorderDefault" Color="#232327" />
+    <SolidColorBrush x:Key="BorderStrong" Color="#3F3F46" />
+    <SolidColorBrush x:Key="GlassHighlight" Color="Transparent" />
+
+    <SolidColorBrush x:Key="TextPrimary" Color="#FAFAFA" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#8E8E95" />
+    <SolidColorBrush x:Key="TextMuted" Color="#56565E" />
+
+    <!-- 主按钮：纯白底黑字（高对比单色） -->
+    <SolidColorBrush x:Key="PrimaryBg" Color="#FAFAFA" />
+    <SolidColorBrush x:Key="PrimaryBgHover" Color="#E4E4E7" />
+    <SolidColorBrush x:Key="PrimaryBgPressed" Color="#D4D4D8" />
+    <SolidColorBrush x:Key="PrimaryFg" Color="#09090B" />
+
+    <SolidColorBrush x:Key="SecondaryBg" Color="#0E0E10" />
+    <SolidColorBrush x:Key="SecondaryBgHover" Color="#19191D" />
+    <SolidColorBrush x:Key="SecondaryFg" Color="#EDEDED" />
+
+    <SolidColorBrush x:Key="TitleBtnHoverBg" Color="#1C1C20" />
+    <SolidColorBrush x:Key="NavHoverBg" Color="#101012" />
+    <SolidColorBrush x:Key="NavActiveBg" Color="#18181C" />
+    <SolidColorBrush x:Key="NavActiveBorder" Color="#27272C" />
+    <SolidColorBrush x:Key="NavIndicator" Color="#FAFAFA" />
+
+    <SolidColorBrush x:Key="ToggleTrackOff" Color="#242428" />
+    <SolidColorBrush x:Key="ToggleTrackOn" Color="#FAFAFA" />
+    <SolidColorBrush x:Key="ToggleKnobOff" Color="#8E8E95" />
+    <SolidColorBrush x:Key="ToggleKnobOn" Color="#09090B" />
+
+    <SolidColorBrush x:Key="SegmentBg" Color="#070709" />
+    <SolidColorBrush x:Key="SegmentActiveBg" Color="#1D1D21" />
+    <SolidColorBrush x:Key="SegmentActiveFg" Color="#FAFAFA" />
+
+    <SolidColorBrush x:Key="TagBg" Color="#121215" />
+    <SolidColorBrush x:Key="TagBorder" Color="#222227" />
+    <SolidColorBrush x:Key="FooterBg" Color="#040405" />
+    <SolidColorBrush x:Key="TooltipBg" Color="#141417" />
+
+    <SolidColorBrush x:Key="ScrollThumbBg" Color="#26262B" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBg" Color="#42424A" />
+    <SolidColorBrush x:Key="SelectionBrush" Color="#3F3F46" />
+
+    <!-- 状态语义色（克制使用） -->
+    <SolidColorBrush x:Key="Success" Color="#10B981" />
+    <SolidColorBrush x:Key="SuccessSoft" Color="#1A10B981" />
+    <SolidColorBrush x:Key="SuccessBorder" Color="#3310B981" />
+    <SolidColorBrush x:Key="SuccessText" Color="#34D399" />
+
+    <SolidColorBrush x:Key="Danger" Color="#E5484D" />
+    <SolidColorBrush x:Key="DangerHover" Color="#F2555A" />
+    <SolidColorBrush x:Key="DangerSoft" Color="#1CE5484D" />
+    <SolidColorBrush x:Key="DangerBorder" Color="#38E5484D" />
+    <SolidColorBrush x:Key="DangerText" Color="#F87171" />
+
+    <SolidColorBrush x:Key="Warn" Color="#F59E0B" />
+    <SolidColorBrush x:Key="WarnSoft" Color="#1CF59E0B" />
+    <SolidColorBrush x:Key="WarnText" Color="#FBBF24" />
+
+    <SolidColorBrush x:Key="InfoSoft" Color="#14FFFFFF" />
+    <SolidColorBrush x:Key="InfoText" Color="#A1A1AA" />
+
+    <SolidColorBrush x:Key="LogoBg" Color="#FAFAFA" />
+    <SolidColorBrush x:Key="LogoFg" Color="#09090B" />
+
+</ResourceDictionary>

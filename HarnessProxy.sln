@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{357B1640-F0DE-41D9-8885-BD055BDFB86D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HarnessProxy", "src\HarnessProxy\HarnessProxy.csproj", "{0E251C22-58C8-494B-A8F1-621CCE60EFDA}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{539411CC-CE4B-4E02-A2C4-C3269113A7FE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HarnessProxy.Tests", "tests\HarnessProxy.Tests\HarnessProxy.Tests.csproj", "{1CD43595-8BB2-46D6-827A-E49F470370D6}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{0E251C22-58C8-494B-A8F1-621CCE60EFDA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0E251C22-58C8-494B-A8F1-621CCE60EFDA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0E251C22-58C8-494B-A8F1-621CCE60EFDA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0E251C22-58C8-494B-A8F1-621CCE60EFDA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1CD43595-8BB2-46D6-827A-E49F470370D6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1CD43595-8BB2-46D6-827A-E49F470370D6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1CD43595-8BB2-46D6-827A-E49F470370D6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1CD43595-8BB2-46D6-827A-E49F470370D6}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{0E251C22-58C8-494B-A8F1-621CCE60EFDA} = {357B1640-F0DE-41D9-8885-BD055BDFB86D}
+		{1CD43595-8BB2-46D6-827A-E49F470370D6} = {539411CC-CE4B-4E02-A2C4-C3269113A7FE}
+	EndGlobalSection
+EndGlobal

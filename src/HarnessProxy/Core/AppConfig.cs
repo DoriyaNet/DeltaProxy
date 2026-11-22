@@ -1,0 +1,103 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace HarnessProxy.Core;
+
+public enum ProxyType { Socks5, Http }
+
+public static class AppPaths
+{
+    public static string DataDirectory
+    {
+        get
+        {
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HarnessProxy");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+    }
+
+    public static string ConfigFile => Path.Combine(DataDirectory, "config.json");
+}
+
+public sealed class ProxySettings
+{
+    public ProxyType Type { get; set; } = ProxyType.Socks5;
+    public string Host { get; set; } = "127.0.0.1";
+    public int Port { get; set; } = 7890;
+    public string? Username { get; set; }
+    public string? Password { get; set; }
+
+    [JsonIgnore]
+    public bool HasCredentials => !string.IsNullOrEmpty(Username);
+
+    public ProxySettings Clone() => (ProxySettings)MemberwiseClone();
+
+    public string Display => $"{(Type == ProxyType.Socks5 ? "SOCKS5" : "HTTP")} {Host}:{Port}";
+
+    /// <summary>用于环境变量的 URL，例如 socks5://user:pass@127.0.0.1:7890</summary>
+    public string ToUrl(bool includeCredentials = true)
+    {
+        var scheme = Type == ProxyType.Socks5 ? "socks5" : "http";
+        var auth = includeCredentials && HasCredentials
+            ? $"{Uri.EscapeDataString(Username!)}:{Uri.EscapeDataString(Password ?? "")}@"
+            : "";
+        return $"{scheme}://{auth}{Host}:{Port}";
+    }
+}
+
+public sealed class AppConfig
+{
+    public ProxySettings Proxy { get; set; } = new();
+
+    /// <summary>域名分组 Id -> 是否启用</summary>
+    public Dictionary<string, bool> Groups { get; set; } = new();
+
+    public bool CustomEnabled { get; set; } = true;
+    public List<string> CustomHosts { get; set; } = new();
+
+    public bool MinimizeToTray { get; set; } = true;
+    public bool AutoAccelerateOnStart { get; set; }
+    public bool StartMinimized { get; set; }
+    public bool EnableHttpPort80 { get; set; } = true;
+    public string? AntigravityPath { get; set; }
+    public string Theme { get; set; } = "dark";
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public static AppConfig Load()
+    {
+        try
+        {
+            if (File.Exists(AppPaths.ConfigFile))
+            {
+                var json = File.ReadAllText(AppPaths.ConfigFile);
+                return JsonSerializer.Deserialize<AppConfig>(json, JsonOptions) ?? new AppConfig();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"读取配置失败，已使用默认配置：{ex.Message}");
+        }
+        return new AppConfig();
+    }
+
+    public void Save()
+    {
+        try
+        {
+            var tmp = AppPaths.ConfigFile + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(this, JsonOptions));
+            File.Move(tmp, AppPaths.ConfigFile, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"保存配置失败：{ex.Message}");
+        }
+    }
+}
