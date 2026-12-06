@@ -74,13 +74,14 @@ public partial class App : Application
         }) { IsBackground = true };
         t.Start();
 
-        Log.Info($"HarnessProxy {_vm.AppVersion} 已启动");
+        bool isAutoStart = e.Args.Any(a => string.Equals(a, AutoStartManager.AutoStartArg, StringComparison.OrdinalIgnoreCase));
+        Log.Info($"HarnessProxy {_vm.AppVersion} {(isAutoStart ? "已开机自动启动" : "已启动")}");
 
         if (_vm.StartMinimized && _vm.MinimizeToTray) { /* 仅托盘 */ }
         else window.Show();
 
         if (_vm.AutoAccelerateOnStart)
-            _ = _vm.ToggleAsync();
+            _ = _vm.ToggleAsync(waitForProxySeconds: isAutoStart ? 30 : 0);
     }
 
     public void ExitApp()

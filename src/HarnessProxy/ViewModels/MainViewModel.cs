@@ -269,17 +269,17 @@ public sealed class MainViewModel : ObservableObject
         _proxyUser = p.Username ?? "";
         _proxyPass = p.Password ?? "";
 
+        _autoStartOnBoot = _config.AutoStartOnBoot;
         _minimizeToTray = _config.MinimizeToTray;
         _autoAccelerate = _config.AutoAccelerateOnStart;
         _startMinimized = _config.StartMinimized;
         _enableHttpPort80 = _config.EnableHttpPort80;
-        _antigravityPath = AntigravityLauncher.FindExecutable(_config.AntigravityPath) ?? "";
         _theme = string.Equals(_config.Theme, "light", StringComparison.OrdinalIgnoreCase) ? "light" : "dark";
         ThemeManager.ApplyPalette(_theme);
 
         Log.Written += OnLog;
 
-        ToggleCommand = RelayCommand.Async(ToggleAsync);
+        ToggleCommand = RelayCommand.Async(() => ToggleAsync());
         NavigateCommand = new RelayCommand(p => SelectedPage = p?.ToString() ?? "home");
         DetectCommand = RelayCommand.Async(DetectAsync);
         TestCommand = RelayCommand.Async(TestAsync);
@@ -289,8 +289,6 @@ public sealed class MainViewModel : ObservableObject
         OpenHostsCommand = new RelayCommand(() => OpenPath("notepad.exe", HostsManager.HostsPath));
         OpenDataFolderCommand = new RelayCommand(() => OpenPath(AppPaths.DataDirectory));
         RestoreHostsCommand = new RelayCommand(RestoreHosts);
-        BrowseAntigravityCommand = new RelayCommand(BrowseAntigravity);
-        LaunchWithProxyCommand = RelayCommand.Async(LaunchWithProxyAsync);
         RestartAntigravityCommand = RelayCommand.Async(RestartAntigravityAsync);
         ResetStatsCommand = new RelayCommand(() => { _server.ResetStats(); _lastUp = _lastDown = 0; HostStats.Clear(); });
         ToggleGroupExpandCommand = new RelayCommand(p => { if (p is DomainGroupViewModel g) g.IsExpanded = !g.IsExpanded; });
@@ -336,6 +334,7 @@ public sealed class MainViewModel : ObservableObject
 
         _loading = false;
         UpdateSummary();
+        _ = SyncAutoStartStateAsync();
     }
 
     // ===================== 导航 =====================
@@ -488,14 +487,27 @@ public sealed class MainViewModel : ObservableObject
     public bool? TestOk { get => _testOk; private set => Set(ref _testOk, value); }
 
     // ===================== 设置 =====================
+    private bool _autoStartOnBoot, _isAutoStartBusy, _autoStartToggledByUser;
+    private CancellationTokenSource? _startWaitCts;
     private bool _minimizeToTray, _autoAccelerate, _startMinimized, _enableHttpPort80;
+
+    public bool CanToggleAutoStart => !_isAutoStartBusy;
+    public bool AutoStartOnBoot
+    {
+        get => _autoStartOnBoot;
+        set
+        {
+            if (_autoStartOnBoot == value || _isAutoStartBusy) return;
+            _autoStartToggledByUser = true;
+            if (Set(ref _autoStartOnBoot, value) && !_loading)
+                _ = ApplyAutoStartAsync(value);
+        }
+    }
+
     public bool MinimizeToTray { get => _minimizeToTray; set { if (Set(ref _minimizeToTray, value)) SaveSettings(); } }
     public bool AutoAccelerateOnStart { get => _autoAccelerate; set { if (Set(ref _autoAccelerate, value)) SaveSettings(); } }
     public bool StartMinimized { get => _startMinimized; set { if (Set(ref _startMinimized, value)) SaveSettings(); } }
     public bool EnableHttpPort80 { get => _enableHttpPort80; set { if (Set(ref _enableHttpPort80, value)) SaveSettings(); } }
-
-    private string _antigravityPath;
-    public string AntigravityPath { get => _antigravityPath; set { if (Set(ref _antigravityPath, value)) SaveSettings(); } }
 
     private string _theme = "dark";
     public string Theme
@@ -535,8 +547,6 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand OpenHostsCommand { get; }
     public RelayCommand OpenDataFolderCommand { get; }
     public RelayCommand RestoreHostsCommand { get; }
-    public RelayCommand BrowseAntigravityCommand { get; }
-    public RelayCommand LaunchWithProxyCommand { get; }
     public RelayCommand RestartAntigravityCommand { get; }
     public RelayCommand ResetStatsCommand { get; }
     public RelayCommand ToggleGroupExpandCommand { get; }
@@ -602,13 +612,63 @@ public sealed class MainViewModel : ObservableObject
     private void SaveSettings()
     {
         if (_loading) return;
+        _config.AutoStartOnBoot = _autoStartOnBoot;
         _config.MinimizeToTray = _minimizeToTray;
         _config.AutoAccelerateOnStart = _autoAccelerate;
         _config.StartMinimized = _startMinimized;
         _config.EnableHttpPort80 = _enableHttpPort80;
-        _config.AntigravityPath = string.IsNullOrWhiteSpace(_antigravityPath) ? null : _antigravityPath;
         _config.Theme = _theme;
         _config.Save();
+    }
+
+    private async Task SyncAutoStartStateAsync()
+    {
+        try
+        {
+            bool actualEnabled = await Task.Run(() => AutoStartManager.SyncExecutablePathIfEnabled());
+            if (!_autoStartToggledByUser && !_isAutoStartBusy && _autoStartOnBoot != actualEnabled)
+            {
+                _autoStartOnBoot = actualEnabled;
+                OnPropertyChanged(nameof(AutoStartOnBoot));
+                _config.AutoStartOnBoot = actualEnabled;
+                _config.Save();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"检查开机自启状态失败：{ex.Message}");
+        }
+    }
+
+    private async Task ApplyAutoStartAsync(bool enable)
+    {
+        _isAutoStartBusy = true;
+        OnPropertyChanged(nameof(CanToggleAutoStart));
+        try
+        {
+            await Task.Run(() =>
+            {
+                if (enable) AutoStartManager.Enable();
+                else AutoStartManager.Disable();
+            });
+            _config.AutoStartOnBoot = enable;
+            _config.Save();
+            if (enable) Log.Success("已开启开机自动启动");
+            else Log.Info("已关闭开机自动启动");
+        }
+        catch (Exception ex)
+        {
+            _autoStartOnBoot = !enable;
+            OnPropertyChanged(nameof(AutoStartOnBoot));
+            Log.Error($"{(enable ? "开启" : "关闭")}开机自启失败：{ex.Message}");
+            MessageBox.Show($"设置开机自启失败：\n{ex.Message}",
+                "HarnessProxy", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _isAutoStartBusy = false;
+            OnPropertyChanged(nameof(CanToggleAutoStart));
+        }
     }
 
     public List<string> CollectHosts()
@@ -677,14 +737,14 @@ public sealed class MainViewModel : ObservableObject
         SummaryText = $"已启用 {Services.Count(s => s.IsEnabled)}/{Services.Count} 个服务（{Groups.Count(g => g.IsEnabled)} 个子项） · 共 {count} 个域名";
     }
 
-    public async Task ToggleAsync()
+    public async Task ToggleAsync(int waitForProxySeconds = 0)
     {
         if (IsBusy) return;
         IsBusy = true;
         try
         {
             if (IsAccelerating) await StopAsync();
-            else await StartAsync();
+            else await StartAsync(waitForProxySeconds);
         }
         finally
         {
@@ -692,7 +752,7 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    private async Task StartAsync()
+    private async Task StartAsync(int waitForProxySeconds = 0)
     {
         var proxy = BuildProxy();
         if (proxy is null)
@@ -713,7 +773,36 @@ public sealed class MainViewModel : ObservableObject
         StatusText = "正在启动…";
         StatusDetail = $"正在检查本地代理 {proxy.Host}:{proxy.Port}…";
 
-        if (!await UpstreamConnector.IsPortOpenAsync(proxy.Host, proxy.Port, 1500))
+        bool proxyReady = await UpstreamConnector.IsPortOpenAsync(proxy.Host, proxy.Port, 1500);
+        if (!proxyReady && waitForProxySeconds > 0)
+        {
+            _startWaitCts?.Cancel();
+            _startWaitCts?.Dispose();
+            using var waitCts = new CancellationTokenSource();
+            _startWaitCts = waitCts;
+            StatusDetail = $"开机自启中，正在等待本地代理 {proxy.Host}:{proxy.Port} 就绪…";
+            var deadline = DateTime.UtcNow.AddSeconds(waitForProxySeconds);
+            try
+            {
+                while (!waitCts.IsCancellationRequested && DateTime.UtcNow < deadline)
+                {
+                    await Task.Delay(1500, waitCts.Token);
+                    proxyReady = await UpstreamConnector.IsPortOpenAsync(proxy.Host, proxy.Port, 1500);
+                    if (proxyReady) break;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            finally
+            {
+                if (ReferenceEquals(_startWaitCts, waitCts))
+                    _startWaitCts = null;
+            }
+        }
+
+        if (!proxyReady)
         {
             Fail("无法连接本地代理", $"{proxy.Display} 未响应，请确认 Clash / v2rayN 等代理软件已启动，或在「代理设置」中点击「自动检测」");
             Log.Error($"本地代理 {proxy.Display} 无法连接");
@@ -774,6 +863,7 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>退出时调用：同步还原 hosts。</summary>
     public void Shutdown()
     {
+        try { _startWaitCts?.Cancel(); } catch { }
         try { _timer.Stop(); } catch { }
         try { if (_server.IsRunning || HostsManager.HasEntries()) HostsManager.Restore(); } catch { }
         try { _server.Stop(); } catch { }
@@ -888,28 +978,28 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    private void BrowseAntigravity()
-    {
-        var dlg = new OpenFileDialog
-        {
-            Title = "选择 Antigravity.exe",
-            Filter = "Antigravity|Antigravity.exe|可执行文件|*.exe",
-        };
-        if (!string.IsNullOrEmpty(AntigravityPath) && File.Exists(AntigravityPath))
-            dlg.InitialDirectory = Path.GetDirectoryName(AntigravityPath);
-        if (dlg.ShowDialog() == true) AntigravityPath = dlg.FileName;
-    }
-
     private string? EnsureAntigravityPath()
     {
-        var exe = AntigravityLauncher.FindExecutable(AntigravityPath);
+        var exe = AntigravityLauncher.FindExecutable(_config.AntigravityPath);
         if (exe is null)
         {
-            Log.Error("未找到 Antigravity.exe，请在「启动器」页手动选择");
-            SelectedPage = "launcher";
-            return null;
+            var dlg = new OpenFileDialog
+            {
+                Title = "选择 Antigravity.exe",
+                Filter = "Antigravity|Antigravity.exe|可执行文件|*.exe",
+            };
+            if (dlg.ShowDialog() != true)
+            {
+                Log.Warn("未选择 Antigravity.exe，已取消重启");
+                return null;
+            }
+            exe = dlg.FileName;
         }
-        if (exe != AntigravityPath) AntigravityPath = exe;
+        if (exe != _config.AntigravityPath)
+        {
+            _config.AntigravityPath = exe;
+            _config.Save();
+        }
         return exe;
     }
 
@@ -919,17 +1009,6 @@ public sealed class MainViewModel : ObservableObject
         var r = MessageBox.Show("Antigravity 正在运行，需要先关闭它。\n请确认已保存所有工作，是否继续？",
             "HarnessProxy", MessageBoxButton.OKCancel, MessageBoxImage.Question);
         return r == MessageBoxResult.OK;
-    }
-
-    private async Task LaunchWithProxyAsync()
-    {
-        var proxy = BuildProxy();
-        if (proxy is null) { Log.Error("代理配置无效"); SelectedPage = "proxy"; return; }
-        var exe = EnsureAntigravityPath();
-        if (exe is null || !ConfirmClose()) return;
-
-        await AntigravityLauncher.CloseRunningAsync();
-        AntigravityLauncher.Launch(exe, proxy);
     }
 
     private async Task RestartAntigravityAsync()

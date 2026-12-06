@@ -137,8 +137,6 @@
                                          IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=catalog}" />
                             <RadioButton Style="{StaticResource NavButton}" Tag="&#xE774;" Content="代理设置" GroupName="nav"
                                          IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=proxy}" />
-                            <RadioButton Style="{StaticResource NavButton}" Tag="&#xE768;" Content="启动器" GroupName="nav"
-                                         IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=launcher}" />
                             <RadioButton Style="{StaticResource NavButton}" Tag="&#xE9D9;" Content="连接统计" GroupName="nav"
                                          IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=stats}" />
                             <RadioButton Style="{StaticResource NavButton}" Tag="&#xE81C;" Content="运行日志" GroupName="nav"
@@ -1016,52 +1014,7 @@
                             </StackPanel>
                         </ScrollViewer>
 
-                        <!-- ========== 3. 启动器 ========== -->
-                        <ScrollViewer Style="{StaticResource PageScroll}"
-                                      Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=launcher}">
-                            <StackPanel MaxWidth="700" HorizontalAlignment="Left">
-                                <TextBlock Text="启动器" Style="{StaticResource PageTitle}" />
-                                <TextBlock Text="不修改 hosts，直接以代理参数与环境变量启动 Antigravity 进程" Style="{StaticResource SubText}" Margin="0,5,0,18" />
-
-                                <Border Style="{StaticResource Card}" Padding="20">
-                                    <StackPanel>
-                                        <TextBlock Text="Antigravity 可执行文件路径" Style="{StaticResource Label}" />
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBox Text="{Binding AntigravityPath, UpdateSourceTrigger=LostFocus}"
-                                                     FontFamily="{StaticResource MonoFont}" FontSize="12" />
-                                            <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="浏览…" Margin="8,0,0,0"
-                                                    Command="{Binding BrowseAntigravityCommand}" />
-                                        </Grid>
-
-                                        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
-                                            <Button Style="{StaticResource PrimaryButton}" Height="36" Padding="18,0"
-                                                    Command="{Binding LaunchWithProxyCommand}">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="12" Margin="0,0,8,0" />
-                                                    <TextBlock Text="以代理模式启动 Antigravity" />
-                                                </StackPanel>
-                                            </Button>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-
-                                <Border Style="{StaticResource SubtleCard}" Margin="0,12,0,0">
-                                    <TextBlock Style="{StaticResource SubText}" LineHeight="20">
-                                        启动器会先结束现有 Antigravity 进程，再以普通权限重新启动并注入
-                                        <Run FontFamily="{StaticResource MonoFont}" Text="--proxy-server" Foreground="{DynamicResource TextPrimary}" />
-                                        及
-                                        <Run FontFamily="{StaticResource MonoFont}" Text="HTTPS_PROXY / HTTP_PROXY / ALL_PROXY" Foreground="{DynamicResource TextPrimary}" />。
-                                        可作为「一键加速」的补充或替代方案，两者亦可同时使用。
-                                    </TextBlock>
-                                </Border>
-                            </StackPanel>
-                        </ScrollViewer>
-
-                        <!-- ========== 4. 连接统计 ========== -->
+                        <!-- ========== 3. 连接统计 ========== -->
                         <Grid Margin="28,8,28,20"
                               Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=stats}">
                             <Grid.RowDefinitions>
@@ -1283,6 +1236,16 @@
                                 <TextBlock Text="常规" Style="{StaticResource SectionTitle}" Margin="2,20,0,8" />
                                 <Border Style="{StaticResource Card}" Padding="0">
                                     <StackPanel>
+                                        <DockPanel Margin="18,14">
+                                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}"
+                                                      IsChecked="{Binding AutoStartOnBoot}"
+                                                      IsEnabled="{Binding CanToggleAutoStart}" />
+                                            <StackPanel>
+                                                <TextBlock Text="开机自动启动" FontSize="13.5" FontWeight="Medium" />
+                                                <TextBlock Text="登录 Windows 时通过任务计划程序以管理员权限自动启动，免 UAC 弹窗" Style="{StaticResource SubText}" Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <Border Height="1" Background="{DynamicResource BorderSubtle}" />
                                         <DockPanel Margin="18,14">
                                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding MinimizeToTray}" />
                                             <StackPanel>

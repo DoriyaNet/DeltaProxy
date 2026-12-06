@@ -73,7 +73,7 @@ public static class ProxyTools
     }
 }
 
-/// <summary>启动器模式：带代理环境变量重新启动 Antigravity。</summary>
+/// <summary>Antigravity 进程检测与关闭辅助类。</summary>
 public static class AntigravityLauncher
 {
     public static string? FindExecutable(string? configured)
@@ -118,28 +118,5 @@ public static class AntigravityLauncher
             }
         }
         for (int i = 0; i < 25 && IsRunning(); i++) await Task.Delay(200);
-    }
-
-    public static void Launch(string exe, ProxySettings proxy)
-    {
-        var url = proxy.ToUrl();
-        // cmd 中 % 需要转义
-        string Esc(string s) => s.Replace("%", "%%").Replace("\"", "");
-
-        // 本程序以管理员身份运行；为避免 Antigravity 也被提权，
-        // 生成一个启动脚本并交给 explorer.exe 以普通用户权限执行。
-        var sb = new StringBuilder();
-        sb.AppendLine("@echo off");
-        sb.AppendLine("chcp 65001 >nul");
-        foreach (var key in new[] { "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY" })
-            sb.AppendLine($"set \"{key}={Esc(url)}\"");
-        sb.AppendLine("set \"NO_PROXY=localhost,127.0.0.1,::1\"");
-        sb.AppendLine($"start \"\" \"{exe}\" --proxy-server={Esc(proxy.ToUrl(includeCredentials: false))} \"--proxy-bypass-list=<local>;127.0.0.1;localhost\"");
-
-        var script = Path.Combine(AppPaths.DataDirectory, "launch-antigravity.cmd");
-        File.WriteAllText(script, sb.ToString(), new UTF8Encoding(false));
-
-        Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { script }, UseShellExecute = false });
-        Log.Success($"已通过启动器模式启动 Antigravity（代理：{proxy.ToUrl(false)}）");
     }
 }

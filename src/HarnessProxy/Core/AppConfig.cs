@@ -90,6 +90,7 @@ public sealed class AppConfig
     public List<string> CustomHosts { get; set; } = new();
     public List<UserServiceConfig> UserServices { get; set; } = new();
 
+    public bool AutoStartOnBoot { get; set; }
     public bool MinimizeToTray { get; set; } = true;
     public bool AutoAccelerateOnStart { get; set; }
     public bool StartMinimized { get; set; }

@@ -23,7 +23,6 @@ public sealed class TrayIcon : IDisposable
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("显示主界面", null, (_, _) => window.ShowFromTray());
         menu.Items.Add(_toggleItem);
-        menu.Items.Add("以代理模式启动 Antigravity", null, (_, _) => vm.LaunchWithProxyCommand.Execute(null));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("退出（并还原 hosts）", null, (_, _) => exit());
 

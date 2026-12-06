@@ -3,6 +3,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Xml.Linq;
 using HarnessProxy.Core;
 
 int passed = 0, failed = 0;
@@ -614,6 +615,97 @@ await Test("ForwardServer HTTP Host passthrough -> HTTP proxy", async () =>
         Assert(last().Target == "accounts.google.com:80", $"Expected accounts.google.com:80, got {last().Target}");
     }
     finally { cts.Cancel(); fwd.Stop(); hp.Stop(); }
+});
+
+// 5. AutoStartManager XML generation and parsing tests
+await Test("AutoStartManager.BuildTaskXml generates valid Task Scheduler 1.2 XML with escaping", () =>
+{
+    var exePath = @"D:\My Tools & Apps\中文目录\HarnessProxy.exe";
+    var xml = AutoStartManager.BuildTaskXml(exePath, "S-1-5-21-1000", @"PC\User");
+
+    Assert(xml.Contains("encoding=\"utf-16\"", StringComparison.OrdinalIgnoreCase), "Missing UTF-16 declaration");
+
+    var doc = XDocument.Parse(xml);
+    var ns = doc.Root!.Name.Namespace;
+    Assert(ns.NamespaceName == "http://schemas.microsoft.com/windows/2004/02/mit/task", "Unexpected XML namespace");
+    Assert(doc.Root.Attribute("version")?.Value == "1.2", "Expected Task version 1.2");
+
+    var principal = doc.Root.Element(ns + "Principals")!.Element(ns + "Principal")!;
+    Assert(principal.Element(ns + "UserId")?.Value == "S-1-5-21-1000", "Principal UserId mismatch");
+    Assert(principal.Element(ns + "LogonType")?.Value == "InteractiveToken", "LogonType mismatch");
+    Assert(principal.Element(ns + "RunLevel")?.Value == "HighestAvailable", "RunLevel mismatch");
+
+    var logon = doc.Root.Element(ns + "Triggers")!.Element(ns + "LogonTrigger")!;
+    Assert(logon.Element(ns + "Enabled")?.Value == "true", "LogonTrigger Enabled mismatch");
+    Assert(logon.Element(ns + "UserId")?.Value == @"PC\User", "LogonTrigger UserId mismatch");
+
+    var settings = doc.Root.Element(ns + "Settings")!;
+    Assert(settings.Element(ns + "DisallowStartIfOnBatteries")?.Value == "false", "DisallowStartIfOnBatteries mismatch");
+    Assert(settings.Element(ns + "StopIfGoingOnBatteries")?.Value == "false", "StopIfGoingOnBatteries mismatch");
+    Assert(settings.Element(ns + "ExecutionTimeLimit")?.Value == "PT0S", "ExecutionTimeLimit mismatch");
+
+    var exec = doc.Root.Element(ns + "Actions")!.Element(ns + "Exec")!;
+    Assert(exec.Element(ns + "Command")?.Value == $"\"{exePath}\"", "Quoted Command mismatch");
+    Assert(exec.Element(ns + "Arguments")?.Value == AutoStartManager.AutoStartArg, "Arguments mismatch");
+    Assert(exec.Element(ns + "WorkingDirectory")?.Value == Path.GetDirectoryName(exePath), "WorkingDirectory mismatch");
+
+    var (enabled, parsedCmd) = AutoStartManager.ParseTaskXml(xml);
+    Assert(enabled, "Round-trip parsed task should be enabled");
+    Assert(parsedCmd == exePath, $"Round-trip CommandPath mismatch: {parsedCmd}");
+    return Task.CompletedTask;
+});
+
+await Test("AutoStartManager.ParseTaskXml handles enabled, implicit, disabled, and malformed XML", () =>
+{
+    var implicitEnabledXml = """
+        <?xml version="1.0" encoding="UTF-16"?>
+        <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+          <Triggers>
+            <LogonTrigger>
+              <UserId>PC\User</UserId>
+            </LogonTrigger>
+          </Triggers>
+          <Settings>
+            <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+          </Settings>
+          <Actions Context="Author">
+            <Exec>
+              <Command>"C:\Program Files\HarnessProxy\HarnessProxy.exe"</Command>
+            </Exec>
+          </Actions>
+        </Task>
+        """;
+    var (impEnabled, impCmd) = AutoStartManager.ParseTaskXml(implicitEnabledXml);
+    Assert(impEnabled, "Task omitting <Enabled> tags should default to enabled");
+    Assert(impCmd == @"C:\Program Files\HarnessProxy\HarnessProxy.exe", $"Unquoted command mismatch: {impCmd}");
+
+    var settingsDisabledXml = """
+        <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+          <Triggers><LogonTrigger><Enabled>true</Enabled></LogonTrigger></Triggers>
+          <Settings><Enabled>false</Enabled></Settings>
+          <Actions><Exec><Command>D:\HarnessProxy.exe</Command></Exec></Actions>
+        </Task>
+        """;
+    var (setDisEnabled, setDisCmd) = AutoStartManager.ParseTaskXml(settingsDisabledXml);
+    Assert(!setDisEnabled, "Settings/Enabled=false should report disabled");
+    Assert(setDisCmd == @"D:\HarnessProxy.exe", "Command should still be parsed when disabled");
+
+    var triggerDisabledXml = """
+        <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+          <Triggers><LogonTrigger><Enabled>false</Enabled></LogonTrigger></Triggers>
+          <Settings><Enabled>true</Enabled></Settings>
+          <Actions><Exec><Command>"D:\HarnessProxy.exe"</Command></Exec></Actions>
+        </Task>
+        """;
+    var (trigDisEnabled, _) = AutoStartManager.ParseTaskXml(triggerDisabledXml);
+    Assert(!trigDisEnabled, "LogonTrigger/Enabled=false should report disabled");
+
+    var (emptyEnabled, emptyCmd) = AutoStartManager.ParseTaskXml("");
+    Assert(!emptyEnabled && emptyCmd is null, "Empty XML should return (false, null)");
+
+    var (badEnabled, badCmd) = AutoStartManager.ParseTaskXml("<not-valid-xml");
+    Assert(!badEnabled && badCmd is null, "Malformed XML should return (false, null)");
+    return Task.CompletedTask;
 });
 
 Console.WriteLine($"\nResult: {passed} passed, {failed} failed.");
