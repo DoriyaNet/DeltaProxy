@@ -430,7 +430,6 @@
                                                                         </TextBlock>
                                                                     </Border>
                                                                 </StackPanel>
-                                                                <TextBlock Text="{Binding Description}" Style="{StaticResource SubText}" FontSize="11.5" Margin="0,3,0,0" />
                                                             </StackPanel>
 
                                                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -478,8 +477,6 @@
                                                                             Command="{Binding DataContext.SelectAllServiceGroupsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                             CommandParameter="{Binding}" />
                                                                 </StackPanel>
-                                                                <TextBlock Text="勾选需要加速的功能模块，点击域名数量可查看明细"
-                                                                           FontSize="11" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                                                             </DockPanel>
                                                         </Border>
 
@@ -531,7 +528,6 @@
                                                                                             </StackPanel>
                                                                                         </Button>
                                                                                     </StackPanel>
-                                                                                    <TextBlock Text="{Binding Description}" Style="{StaticResource SubText}" FontSize="11.5" Margin="0,2,0,0" />
                                                                                 </StackPanel>
 
                                                                                 <CheckBox Grid.Column="2" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsEnabled}" />
@@ -595,19 +591,23 @@
                                                     </Style>
                                                 </TextBlock.Style>
                                             </TextBlock>
-                                            <StackPanel Grid.Column="1" Margin="4,0,12,0" VerticalAlignment="Center">
-                                                <TextBlock Text="自定义域名" FontSize="13.5" FontWeight="Medium" />
-                                                <TextBlock Text="每行一个完整域名（不支持通配符），例如 play.googleapis.com"
-                                                           Style="{StaticResource SubText}" FontSize="11.5" Margin="0,2,0,0" />
-                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="自定义域名" FontSize="13.5" FontWeight="Medium"
+                                                       Margin="4,0,12,0" VerticalAlignment="Center" />
                                             <CheckBox Grid.Column="2" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CustomEnabled}" />
                                         </Grid>
-                                        <TextBox Margin="32,10,0,2" Height="68" AcceptsReturn="True" TextWrapping="NoWrap"
-                                                 VerticalContentAlignment="Top" Padding="10,7"
-                                                 FontFamily="{StaticResource MonoFont}" FontSize="12"
-                                                 VerticalScrollBarVisibility="Auto"
-                                                 Text="{Binding CustomHostsText, UpdateSourceTrigger=PropertyChanged}"
-                                                 Visibility="{Binding CustomEnabled, Converter={StaticResource BoolVis}}" />
+                                        <Grid Margin="32,10,0,2"
+                                              Visibility="{Binding CustomEnabled, Converter={StaticResource BoolVis}}">
+                                            <TextBox Height="68" AcceptsReturn="True" TextWrapping="NoWrap"
+                                                     VerticalContentAlignment="Top" Padding="10,7"
+                                                     FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                                     VerticalScrollBarVisibility="Auto"
+                                                     Text="{Binding CustomHostsText, UpdateSourceTrigger=PropertyChanged}" />
+                                            <TextBlock Text="每行一个域名，如 play.googleapis.com" IsHitTestVisible="False"
+                                                       VerticalAlignment="Top" Margin="12,8,10,0"
+                                                       FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                                       Foreground="{DynamicResource TextMuted}"
+                                                       Visibility="{Binding CustomHostsText, Converter={StaticResource InvBoolVis}}" />
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -619,7 +619,6 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
                             <!-- 固定置顶头：标题、状态、搜索框、快捷添加 -->
@@ -632,11 +631,7 @@
                                         <Button Style="{StaticResource PrimaryButton}" Height="34"
                                                 Command="{Binding UpdateGeoSiteCommand}" Content="{Binding UpdateCatalogButtonText}" />
                                     </StackPanel>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="规则库" Style="{StaticResource PageTitle}" />
-                                        <TextBlock Text="搜索并添加 v2fly GeoSite 网站与软件加速规则，自动按功能分组"
-                                                   Style="{StaticResource SubText}" Margin="0,5,0,0" />
-                                    </StackPanel>
+                                    <TextBlock Text="规则库" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
                                 </DockPanel>
 
                                 <!-- 状态信息条 -->
@@ -671,9 +666,10 @@
                                     </StackPanel>
                                 </Border>
 
-                                <!-- 搜索框与快捷标签 -->
-                                <Border Style="{StaticResource Card}" Margin="0,10,0,0" Padding="14,12">
-                                    <StackPanel>
+                                <!-- 搜索框与下拉热门服务 -->
+                                <Border x:Name="CatalogSearchCard" Style="{StaticResource Card}" Margin="0,10,0,0" Padding="12,10"
+                                        IsKeyboardFocusWithinChanged="CatalogSearchCard_IsKeyboardFocusWithinChanged">
+                                    <StackPanel x:Name="CatalogSearchStack">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
@@ -682,32 +678,52 @@
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="14"
                                                        Foreground="{DynamicResource TextMuted}" Margin="2,0,10,0" />
-                                            <TextBox Grid.Column="1" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                                                     ToolTip="支持输入服务名（如 anthropic、discord）、中文名（如 油管、推特）或域名（如 huggingface.co）" />
+                                            <Grid Grid.Column="1">
+                                                <TextBox x:Name="CatalogSearchBox"
+                                                         Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="支持输入服务名（如 anthropic、discord）、中文名（如 油管、推特）或域名（如 huggingface.co）"
+                                                         GotKeyboardFocus="CatalogSearchBox_GotKeyboardFocus"
+                                                         PreviewMouseLeftButtonDown="CatalogSearchBox_PreviewMouseLeftButtonDown"
+                                                         PreviewKeyDown="CatalogSearchBox_PreviewKeyDown" />
+                                                <TextBlock Text="搜索服务名、中文名或域名…" IsHitTestVisible="False"
+                                                           VerticalAlignment="Center" Margin="10,0,10,0" FontSize="12.5"
+                                                           Foreground="{DynamicResource TextMuted}"
+                                                           Visibility="{Binding SearchQuery, Converter={StaticResource InvBoolVis}}" />
+                                            </Grid>
                                             <Button Grid.Column="2" Style="{StaticResource GhostButton}" Content="清空" Margin="8,0,0,0"
+                                                    Focusable="False"
+                                                    Click="CatalogClearSearch_Click"
                                                     Command="{Binding ClearSearchCommand}"
                                                     Visibility="{Binding SearchQuery, Converter={StaticResource BoolVis}}" />
                                         </Grid>
 
-                                        <ItemsControl ItemsSource="{Binding QuickSearchTags}" Margin="0,8,0,0">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <WrapPanel />
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Button Style="{StaticResource GhostButton}" Padding="8,2.5" Margin="0,0,6,4"
-                                                            Command="{Binding DataContext.ApplyQuickTagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            CommandParameter="{Binding}">
-                                                        <TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" />
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-
-                                        <TextBlock Text="{Binding SearchStatsText}" FontSize="11.5"
-                                                   Foreground="{DynamicResource TextMuted}" Margin="2,2,0,0" />
+                                        <Grid x:Name="CatalogTagsDrawer" ClipToBounds="True" Height="0" Opacity="0" Visibility="Collapsed">
+                                            <StackPanel x:Name="CatalogTagsContent" VerticalAlignment="Top" Margin="0,10,0,0">
+                                                <StackPanel.RenderTransform>
+                                                    <TranslateTransform x:Name="CatalogTagsTranslate" Y="-6" />
+                                                </StackPanel.RenderTransform>
+                                                <Border Height="1" Background="{DynamicResource BorderSubtle}" Margin="0,0,0,8" />
+                                                <TextBlock Text="热门服务" FontSize="11" Foreground="{DynamicResource TextMuted}" Margin="2,0,0,6" />
+                                                <ItemsControl ItemsSource="{Binding QuickSearchTags}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <WrapPanel />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Style="{StaticResource GhostButton}" Padding="8,2.5" Margin="0,0,6,4"
+                                                                    Focusable="False"
+                                                                    Click="CatalogQuickTag_Click"
+                                                                    Command="{Binding DataContext.ApplyQuickTagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding}">
+                                                                <TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" />
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
 
@@ -717,12 +733,8 @@
                                     <DockPanel>
                                         <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0"
                                                 Content="直接添加" Command="{Binding AddQuickDomainServiceCommand}" VerticalAlignment="Center" />
-                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{Binding QuickAddDomainText}" FontSize="12.5" FontWeight="Medium"
-                                                       Foreground="{DynamicResource TextPrimary}" />
-                                            <TextBlock Text="未命中规则库或需要单独加速该域名时，可直接创建为独立服务卡片"
-                                                       FontSize="11" Foreground="{DynamicResource TextMuted}" Margin="0,2,0,0" />
-                                        </StackPanel>
+                                        <TextBlock Text="{Binding QuickAddDomainText}" FontSize="12.5" FontWeight="Medium"
+                                                   Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" Margin="0,0,12,0" />
                                     </DockPanel>
                                 </Border>
                             </StackPanel>
@@ -785,7 +797,6 @@
                                                                         <TextBlock Text="条目较多" FontSize="10.5" Foreground="{DynamicResource WarnText}" />
                                                                     </Border>
                                                                 </StackPanel>
-                                                                <TextBlock Text="{Binding Description}" Style="{StaticResource SubText}" FontSize="11.5" Margin="0,3,0,0" />
                                                                 <TextBlock Text="{Binding SampleHostsText}" FontFamily="{StaticResource MonoFont}" FontSize="11"
                                                                            Foreground="{DynamicResource TextMuted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
                                                                            Visibility="{Binding SampleHostsText, Converter={StaticResource BoolVis}}" />
@@ -861,29 +872,16 @@
                                                 Visibility="{Binding SearchResults.Count, Converter={StaticResource InvBoolVis}}">
                                         <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="24" Foreground="{DynamicResource TextMuted}" />
                                         <TextBlock Text="未找到匹配的规则集" FontSize="13.5" FontWeight="Medium" Margin="0,8,0,0" HorizontalAlignment="Center" />
-                                        <TextBlock Text="可尝试输入英文服务名、中文别名，或点击右上角「更新 v2fly 规则库」获取 1,400+ 社区规则"
-                                                   Style="{StaticResource SubText}" Margin="0,4,0,0" HorizontalAlignment="Center" />
                                     </StackPanel>
                                 </Grid>
-                            </Border>
-
-                            <!-- 底部规则库与 GeoIP 说明 -->
-                            <Border Grid.Row="2" Style="{StaticResource SubtleCard}" Margin="0,10,0,0" Padding="12,9">
-                                <TextBlock Style="{StaticResource SubText}" FontSize="11.5" LineHeight="18">
-                                    <Run Text="说明：" FontWeight="Medium" Foreground="{DynamicResource TextPrimary}" />
-                                    兼容
-                                    <Run FontFamily="{StaticResource MonoFont}" Text="v2fly (dlc.dat / geosite.dat)" Foreground="{DynamicResource TextPrimary}" />
-                                    与文本规则；仅支持基于域名的 GeoSite 规则（GeoIP 需代理客户端 TUN/路由模式）。
-                                </TextBlock>
                             </Border>
                         </Grid>
 
                         <!-- ========== 2. 代理设置 ========== -->
                         <ScrollViewer Style="{StaticResource PageScroll}"
                                       Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=proxy}">
-                            <StackPanel MaxWidth="700" HorizontalAlignment="Left">
-                                <TextBlock Text="代理设置" Style="{StaticResource PageTitle}" />
-                                <TextBlock Text="填写本地代理软件（Clash、v2rayN、sing-box 等）提供的端口" Style="{StaticResource SubText}" Margin="0,5,0,18" />
+                            <StackPanel>
+                                <TextBlock Text="代理设置" Style="{StaticResource PageTitle}" Margin="0,0,0,16" />
 
                                 <Border Style="{StaticResource Card}" Padding="20">
                                     <StackPanel>
@@ -1001,16 +999,6 @@
                                         </ItemsControl>
                                     </StackPanel>
                                 </Border>
-
-                                <!-- 简洁提示 -->
-                                <Border Style="{StaticResource SubtleCard}" Margin="0,12,0,0">
-                                    <TextBlock Style="{StaticResource SubText}" LineHeight="20">
-                                        <Run Text="说明：" FontWeight="Medium" Foreground="{DynamicResource TextPrimary}" />
-                                        请求以域名方式交给代理软件远程解析 DNS；修改配置立即生效。若日志出现「转发回环」，请在 Clash / mihomo 中设置
-                                        <Run FontFamily="{StaticResource MonoFont}" Text="dns.use-system-hosts: false" Foreground="{DynamicResource TextPrimary}" />
-                                        并确保 googleapis.com 走代理节点。
-                                    </TextBlock>
-                                </Border>
                             </StackPanel>
                         </ScrollViewer>
 
@@ -1024,10 +1012,7 @@
                             <DockPanel Margin="0,0,0,16">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="重置"
                                         Command="{Binding ResetStatsCommand}" VerticalAlignment="Center" />
-                                <StackPanel>
-                                    <TextBlock Text="连接统计" Style="{StaticResource PageTitle}" />
-                                    <TextBlock Text="各域名经由代理转发的实时连接与流量" Style="{StaticResource SubText}" Margin="0,4,0,0" />
-                                </StackPanel>
+                                <TextBlock Text="连接统计" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
                             </DockPanel>
                             <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0">
                                 <Grid>
@@ -1125,10 +1110,7 @@
                                     <Button Style="{StaticResource SecondaryButton}" Content="日志目录" Command="{Binding OpenLogFolderCommand}" />
                                     <Button Style="{StaticResource SecondaryButton}" Content="清空" Command="{Binding ClearLogsCommand}" Margin="8,0,0,0" />
                                 </StackPanel>
-                                <StackPanel>
-                                    <TextBlock Text="运行日志" Style="{StaticResource PageTitle}" />
-                                    <TextBlock Text="最近 1000 条实时记录" Style="{StaticResource SubText}" Margin="0,4,0,0" />
-                                </StackPanel>
+                                <TextBlock Text="运行日志" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
                             </DockPanel>
                             <Border Grid.Row="1" Style="{StaticResource Card}" Padding="6">
                                 <ListBox ItemsSource="{Binding Logs}" Background="Transparent" BorderThickness="0"
@@ -1210,7 +1192,7 @@
                         <!-- ========== 6. 设置 ========== -->
                         <ScrollViewer Style="{StaticResource PageScroll}"
                                       Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=settings}">
-                            <StackPanel MaxWidth="700" HorizontalAlignment="Left">
+                            <StackPanel>
                                 <TextBlock Text="设置" Style="{StaticResource PageTitle}" Margin="0,0,0,18" />
 
                                 <TextBlock Text="外观" Style="{StaticResource SectionTitle}" Margin="2,0,0,8" />
@@ -1226,10 +1208,7 @@
                                                              IsChecked="{Binding Theme, Converter={StaticResource EqBool}, ConverterParameter=light}" />
                                             </StackPanel>
                                         </Border>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="界面主题" FontSize="13.5" FontWeight="Medium" />
-                                            <TextBlock Text="暗色为纯黑极简风格，亮色启用系统级磨砂玻璃透明效果" Style="{StaticResource SubText}" Margin="0,3,0,0" />
-                                        </StackPanel>
+                                        <TextBlock Text="界面主题" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
                                     </DockPanel>
                                 </Border>
 
@@ -1240,34 +1219,22 @@
                                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}"
                                                       IsChecked="{Binding AutoStartOnBoot}"
                                                       IsEnabled="{Binding CanToggleAutoStart}" />
-                                            <StackPanel>
-                                                <TextBlock Text="开机自动启动" FontSize="13.5" FontWeight="Medium" />
-                                                <TextBlock Text="登录 Windows 时通过任务计划程序以管理员权限自动启动，免 UAC 弹窗" Style="{StaticResource SubText}" Margin="0,3,0,0" />
-                                            </StackPanel>
+                                            <TextBlock Text="开机自动启动" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <Border Height="1" Background="{DynamicResource BorderSubtle}" />
                                         <DockPanel Margin="18,14">
                                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding MinimizeToTray}" />
-                                            <StackPanel>
-                                                <TextBlock Text="关闭窗口时最小化到托盘" FontSize="13.5" FontWeight="Medium" />
-                                                <TextBlock Text="后台保持加速运行，退出时自动还原 hosts" Style="{StaticResource SubText}" Margin="0,3,0,0" />
-                                            </StackPanel>
+                                            <TextBlock Text="关闭窗口时最小化到托盘" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <Border Height="1" Background="{DynamicResource BorderSubtle}" />
                                         <DockPanel Margin="18,14">
                                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding AutoAccelerateOnStart}" />
-                                            <StackPanel>
-                                                <TextBlock Text="启动后自动开启加速" FontSize="13.5" FontWeight="Medium" />
-                                                <TextBlock Text="程序启动时自动执行「一键加速」" Style="{StaticResource SubText}" Margin="0,3,0,0" />
-                                            </StackPanel>
+                                            <TextBlock Text="启动后自动开启加速" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <Border Height="1" Background="{DynamicResource BorderSubtle}" />
                                         <DockPanel Margin="18,14">
                                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding StartMinimized}" />
-                                            <StackPanel>
-                                                <TextBlock Text="启动时最小化到托盘" FontSize="13.5" FontWeight="Medium" />
-                                                <TextBlock Text="需同时开启「最小化到托盘」" Style="{StaticResource SubText}" Margin="0,3,0,0" />
-                                            </StackPanel>
+                                            <TextBlock Text="启动时最小化到托盘" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
                                         </DockPanel>
                                     </StackPanel>
                                 </Border>
@@ -1277,10 +1244,7 @@
                                     <StackPanel>
                                         <DockPanel Margin="18,14">
                                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding EnableHttpPort80}" />
-                                            <StackPanel>
-                                                <TextBlock Text="同时转发 HTTP (80 端口)" FontSize="13.5" FontWeight="Medium" />
-                                                <TextBlock Text="下次开启加速时生效" Style="{StaticResource SubText}" Margin="0,3,0,0" />
-                                            </StackPanel>
+                                            <TextBlock Text="同时转发 HTTP (80 端口)" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <Border Height="1" Background="{DynamicResource BorderSubtle}" />
                                         <DockPanel Margin="18,14">
@@ -1288,16 +1252,13 @@
                                                 <Button Style="{StaticResource SecondaryButton}" Content="查看 hosts" Command="{Binding OpenHostsCommand}" />
                                                 <Button Style="{StaticResource SecondaryButton}" Content="还原 hosts" Command="{Binding RestoreHostsCommand}" Margin="8,0,0,0" />
                                             </StackPanel>
-                                            <StackPanel>
-                                                <TextBlock Text="hosts 文件" FontSize="13.5" FontWeight="Medium" />
-                                                <TextBlock Text="仅修改带 HarnessProxy 标记的区块，首次修改前自动备份" Style="{StaticResource SubText}" Margin="0,3,0,0" />
-                                            </StackPanel>
+                                            <TextBlock Text="hosts 文件" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <Border Height="1" Background="{DynamicResource BorderSubtle}" />
                                         <DockPanel Margin="18,14">
                                             <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Content="打开目录"
                                                     Command="{Binding OpenDataFolderCommand}" VerticalAlignment="Center" />
-                                            <StackPanel>
+                                            <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="配置与数据目录" FontSize="13.5" FontWeight="Medium" />
                                                 <TextBlock Text="%APPDATA%\HarnessProxy" FontFamily="{StaticResource MonoFont}"
                                                            Style="{StaticResource SubText}" Margin="0,3,0,0" />
@@ -1311,7 +1272,7 @@
                         <!-- ========== 7. 关于 ========== -->
                         <ScrollViewer Style="{StaticResource PageScroll}"
                                       Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=about}">
-                            <StackPanel MaxWidth="700" HorizontalAlignment="Left">
+                            <StackPanel>
                                 <Border Style="{StaticResource Card}" Padding="20">
                                     <StackPanel Orientation="Horizontal">
                                         <Border Width="44" Height="44" CornerRadius="10" Background="{DynamicResource LogoBg}">
