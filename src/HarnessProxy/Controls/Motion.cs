@@ -1,0 +1,334 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+
+namespace HarnessProxy.Controls;
+
+/// <summary>
+/// 可复用附加动效行为：图标旋转与分段选择器胶囊滑块。
+/// </summary>
+public static class Motion
+{
+    #region RotateWhenTrue
+
+    public static readonly DependencyProperty RotateWhenTrueProperty =
+        DependencyProperty.RegisterAttached(
+            "RotateWhenTrue",
+            typeof(bool),
+            typeof(Motion),
+            new PropertyMetadata(false, OnRotateWhenTrueChanged));
+
+    public static readonly DependencyProperty RotatedAngleProperty =
+        DependencyProperty.RegisterAttached(
+            "RotatedAngle",
+            typeof(double),
+            typeof(Motion),
+            new PropertyMetadata(180.0));
+
+    private static readonly DependencyProperty RotateStateProperty =
+        DependencyProperty.RegisterAttached(
+            "RotateState",
+            typeof(RotateBehaviorState),
+            typeof(Motion),
+            new PropertyMetadata(null));
+
+    public static bool GetRotateWhenTrue(DependencyObject obj) => (bool)obj.GetValue(RotateWhenTrueProperty);
+    public static void SetRotateWhenTrue(DependencyObject obj, bool value) => obj.SetValue(RotateWhenTrueProperty, value);
+
+    public static double GetRotatedAngle(DependencyObject obj) => (double)obj.GetValue(RotatedAngleProperty);
+    public static void SetRotatedAngle(DependencyObject obj, double value) => obj.SetValue(RotatedAngleProperty, value);
+
+    private sealed class RotateBehaviorState
+    {
+        public bool Hooked;
+        public bool HasLoaded;
+        public bool SuppressForContextSwitch;
+        public object? LastDataContext;
+        public RotateTransform? Transform;
+    }
+
+    private static RotateBehaviorState GetOrCreateRotateState(FrameworkElement fe)
+    {
+        if (fe.GetValue(RotateStateProperty) is RotateBehaviorState existing)
+            return existing;
+
+        var state = new RotateBehaviorState();
+        fe.SetValue(RotateStateProperty, state);
+        return state;
+    }
+
+    private static RotateTransform EnsureRotateTransform(FrameworkElement fe, RotateBehaviorState state)
+    {
+        fe.RenderTransformOrigin = new Point(0.5, 0.5);
+
+        if (state.Transform is not null)
+            return state.Transform;
+
+        if (fe.RenderTransform is RotateTransform rt)
+        {
+            state.Transform = rt;
+            return rt;
+        }
+
+        if (fe.RenderTransform is TransformGroup group)
+        {
+            var existing = group.Children.OfType<RotateTransform>().FirstOrDefault();
+            if (existing is not null)
+            {
+                state.Transform = existing;
+                return existing;
+            }
+            rt = new RotateTransform(0);
+            group.Children.Add(rt);
+            state.Transform = rt;
+            return rt;
+        }
+
+        rt = new RotateTransform(0);
+        fe.RenderTransform = rt;
+        state.Transform = rt;
+        return rt;
+    }
+
+    private static void HookRotateLifecycle(FrameworkElement fe, RotateBehaviorState state)
+    {
+        if (state.Hooked) return;
+        state.Hooked = true;
+
+        fe.Loaded += (_, _) =>
+        {
+            state.HasLoaded = true;
+            state.LastDataContext = fe.DataContext;
+            ApplyRotateImmediate(fe, state, GetRotateWhenTrue(fe));
+        };
+
+        fe.Unloaded += (_, _) =>
+        {
+            state.HasLoaded = false;
+            var rt = EnsureRotateTransform(fe, state);
+            rt.BeginAnimation(RotateTransform.AngleProperty, null);
+        };
+
+        fe.DataContextChanged += (_, e) =>
+        {
+            if (!ReferenceEquals(e.OldValue, e.NewValue))
+            {
+                state.SuppressForContextSwitch = true;
+                state.LastDataContext = e.NewValue;
+                ApplyRotateImmediate(fe, state, GetRotateWhenTrue(fe));
+                fe.Dispatcher.BeginInvoke(() =>
+                {
+                    state.SuppressForContextSwitch = false;
+                    state.LastDataContext = fe.DataContext;
+                }, DispatcherPriority.DataBind);
+            }
+        };
+    }
+
+    private static void ApplyRotateImmediate(FrameworkElement fe, RotateBehaviorState state, bool active)
+    {
+        var rt = EnsureRotateTransform(fe, state);
+        rt.BeginAnimation(RotateTransform.AngleProperty, null);
+        rt.Angle = active ? GetRotatedAngle(fe) : 0.0;
+    }
+
+    private static void OnRotateWhenTrueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not FrameworkElement fe) return;
+        var state = GetOrCreateRotateState(fe);
+        HookRotateLifecycle(fe, state);
+
+        bool active = (bool)e.NewValue;
+        if (fe.IsLoaded &&
+            state.HasLoaded &&
+            !state.SuppressForContextSwitch &&
+            ReferenceEquals(fe.DataContext, state.LastDataContext))
+        {
+            var rt = EnsureRotateTransform(fe, state);
+            double targetAngle = active ? GetRotatedAngle(fe) : 0.0;
+            double current = rt.Angle;
+            rt.BeginAnimation(RotateTransform.AngleProperty, null);
+            rt.Angle = current;
+
+            var anim = new DoubleAnimation(current, targetAngle, TimeSpan.FromMilliseconds(210))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            anim.Completed += (_, _) =>
+            {
+                rt.BeginAnimation(RotateTransform.AngleProperty, null);
+                rt.Angle = GetRotateWhenTrue(fe) ? GetRotatedAngle(fe) : 0.0;
+            };
+            rt.BeginAnimation(RotateTransform.AngleProperty, anim);
+        }
+        else
+        {
+            ApplyRotateImmediate(fe, state, active);
+        }
+    }
+
+    #endregion
+
+    #region SlidingSegment
+
+    public static readonly DependencyProperty SlidingSegmentProperty =
+        DependencyProperty.RegisterAttached(
+            "SlidingSegment",
+            typeof(bool),
+            typeof(Motion),
+            new PropertyMetadata(false, OnSlidingSegmentChanged));
+
+    private static readonly DependencyProperty SegmentStateProperty =
+        DependencyProperty.RegisterAttached(
+            "SegmentState",
+            typeof(SegmentBehaviorState),
+            typeof(Motion),
+            new PropertyMetadata(null));
+
+    public static bool GetSlidingSegment(DependencyObject obj) => (bool)obj.GetValue(SlidingSegmentProperty);
+    public static void SetSlidingSegment(DependencyObject obj, bool value) => obj.SetValue(SlidingSegmentProperty, value);
+
+    private sealed class SegmentBehaviorState
+    {
+        public bool Hooked;
+        public bool HasSnapped;
+        public TranslateTransform? Translate;
+    }
+
+    private static void OnSlidingSegmentChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not Grid grid || e.NewValue is not true) return;
+        if (grid.GetValue(SegmentStateProperty) is SegmentBehaviorState existing && existing.Hooked)
+            return;
+
+        var state = new SegmentBehaviorState { Hooked = true };
+        grid.SetValue(SegmentStateProperty, state);
+
+        grid.Loaded += (_, _) => ScheduleSegmentUpdate(grid, state, animate: false);
+        grid.SizeChanged += (_, _) => ScheduleSegmentUpdate(grid, state, animate: false);
+        grid.IsVisibleChanged += (_, args) =>
+        {
+            if (args.NewValue is true)
+                ScheduleSegmentUpdate(grid, state, animate: false);
+            else
+                state.HasSnapped = false;
+        };
+        grid.AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler((_, _) =>
+        {
+            bool animate = grid.IsVisible && state.HasSnapped;
+            ScheduleSegmentUpdate(grid, state, animate);
+        }));
+    }
+
+    private static void ScheduleSegmentUpdate(Grid grid, SegmentBehaviorState state, bool animate)
+    {
+        grid.Dispatcher.BeginInvoke(() => UpdateSegmentThumb(grid, state, animate), DispatcherPriority.Loaded);
+    }
+
+    private static void UpdateSegmentThumb(Grid grid, SegmentBehaviorState state, bool animate)
+    {
+        if (!grid.IsLoaded || !grid.IsVisible)
+            return;
+
+        var thumb = FindChildWithTag<Border>(grid, "SegmentThumb");
+        if (thumb is null)
+            return;
+
+        var checkedRadio = FindCheckedRadio(grid);
+        if (checkedRadio is null || checkedRadio.ActualWidth <= 0)
+        {
+            thumb.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        thumb.Visibility = Visibility.Visible;
+
+        if (state.Translate is null)
+        {
+            if (thumb.RenderTransform is TranslateTransform existingTt)
+                state.Translate = existingTt;
+            else
+            {
+                state.Translate = new TranslateTransform(0, 0);
+                thumb.RenderTransform = state.Translate;
+            }
+        }
+
+        var origin = checkedRadio.TranslatePoint(new Point(0, 0), grid);
+        double targetX = origin.X;
+        double targetWidth = Math.Max(0, checkedRadio.ActualWidth - 4);
+        var tt = state.Translate;
+
+        if (!animate || !state.HasSnapped || double.IsNaN(thumb.Width))
+        {
+            tt.BeginAnimation(TranslateTransform.XProperty, null);
+            thumb.BeginAnimation(FrameworkElement.WidthProperty, null);
+            tt.X = targetX;
+            thumb.Width = targetWidth;
+            state.HasSnapped = true;
+            return;
+        }
+
+        double curX = tt.X;
+        double curWidth = thumb.ActualWidth > 0 ? thumb.ActualWidth : targetWidth;
+        tt.BeginAnimation(TranslateTransform.XProperty, null);
+        thumb.BeginAnimation(FrameworkElement.WidthProperty, null);
+        tt.X = curX;
+        thumb.Width = curWidth;
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var duration = TimeSpan.FromMilliseconds(200);
+
+        var moveAnim = new DoubleAnimation(curX, targetX, duration) { EasingFunction = ease };
+        moveAnim.Completed += (_, _) =>
+        {
+            tt.BeginAnimation(TranslateTransform.XProperty, null);
+            tt.X = targetX;
+        };
+
+        var widthAnim = new DoubleAnimation(curWidth, targetWidth, duration) { EasingFunction = ease };
+        widthAnim.Completed += (_, _) =>
+        {
+            thumb.BeginAnimation(FrameworkElement.WidthProperty, null);
+            thumb.Width = targetWidth;
+        };
+
+        tt.BeginAnimation(TranslateTransform.XProperty, moveAnim);
+        thumb.BeginAnimation(FrameworkElement.WidthProperty, widthAnim);
+    }
+
+    private static T? FindChildWithTag<T>(DependencyObject root, string tag) where T : FrameworkElement
+    {
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match && Equals(match.Tag, tag))
+                return match;
+            var nested = FindChildWithTag<T>(child, tag);
+            if (nested is not null)
+                return nested;
+        }
+        return null;
+    }
+
+    private static RadioButton? FindCheckedRadio(DependencyObject root)
+    {
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is RadioButton rb && rb.IsChecked == true)
+                return rb;
+            var nested = FindCheckedRadio(child);
+            if (nested is not null)
+                return nested;
+        }
+        return null;
+    }
+
+    #endregion
+}

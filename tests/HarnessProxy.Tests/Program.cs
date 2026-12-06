@@ -1,10 +1,15 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Windows;
+using System.Windows.Controls;
 using System.Xml.Linq;
+using HarnessProxy.Controls;
 using HarnessProxy.Core;
+using HarnessProxy.ViewModels;
 
 int passed = 0, failed = 0;
 
@@ -707,6 +712,76 @@ await Test("AutoStartManager.ParseTaskXml handles enabled, implicit, disabled, a
     Assert(!badEnabled && badCmd is null, "Malformed XML should return (false, null)");
     return Task.CompletedTask;
 });
+
+// 6. UI motion controls, converters, and theme dictionaries tests
+await Test("TruthyToBoolConverter handles bool, int, string, and null", () =>
+{
+    var conv = new TruthyToBoolConverter();
+    Assert(conv.Convert(true, typeof(bool), null, CultureInfo.InvariantCulture) is true, "bool true failed");
+    Assert(conv.Convert(false, typeof(bool), null, CultureInfo.InvariantCulture) is false, "bool false failed");
+    Assert(conv.Convert(3, typeof(bool), null, CultureInfo.InvariantCulture) is true, "positive int failed");
+    Assert(conv.Convert(0, typeof(bool), null, CultureInfo.InvariantCulture) is false, "zero int failed");
+    Assert(conv.Convert("ok", typeof(bool), null, CultureInfo.InvariantCulture) is true, "non-empty string failed");
+    Assert(conv.Convert("", typeof(bool), null, CultureInfo.InvariantCulture) is false, "empty string failed");
+    Assert(conv.Convert(null, typeof(bool), null, CultureInfo.InvariantCulture) is false, "null failed");
+    return Task.CompletedTask;
+});
+
+Task RunOnStaAsync(Action action)
+{
+    var tcs = new TaskCompletionSource();
+    var thread = new Thread(() =>
+    {
+        try
+        {
+            action();
+            tcs.SetResult();
+        }
+        catch (Exception ex)
+        {
+            tcs.SetException(ex);
+        }
+    });
+    thread.SetApartmentState(ApartmentState.STA);
+    thread.Start();
+    return tcs.Task;
+}
+
+await Test("AnimatedDrawer measures proportionally to RevealProgress and tracks Visibility", () => RunOnStaAsync(() =>
+{
+    var child = new Border { Width = 200, Height = 100 };
+    var drawer = new AnimatedDrawer { Child = child };
+
+    Assert(drawer.Visibility == Visibility.Collapsed, "Closed drawer should start Collapsed");
+    drawer.Measure(new Size(240, 400));
+    Assert(drawer.DesiredSize.Height == 0, $"Closed drawer should measure 0 height, got {drawer.DesiredSize.Height}");
+
+    drawer.IsOpen = true;
+    Assert(drawer.Visibility == Visibility.Visible, "Open drawer should be Visible");
+    drawer.Measure(new Size(240, 400));
+    Assert(Math.Abs(drawer.DesiredSize.Height - 100) < 0.1, $"Open drawer should measure 100 height, got {drawer.DesiredSize.Height}");
+
+    drawer.RevealProgress = 0.5;
+    drawer.Measure(new Size(240, 400));
+    Assert(Math.Abs(drawer.DesiredSize.Height - 50) < 0.1, $"Half-open drawer should measure 50 height, got {drawer.DesiredSize.Height}");
+
+    drawer.IsOpen = false;
+    Assert(drawer.Visibility == Visibility.Collapsed, "Re-closed unloaded drawer should return Collapsed");
+}));
+
+await Test("Dark, Light, and Theme XAML resource dictionaries load cleanly", () => RunOnStaAsync(() =>
+{
+    if (Application.Current is null)
+        _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+
+    var dark = new ResourceDictionary { Source = new Uri("pack://application:,,,/HarnessProxy;component/Themes/Dark.xaml", UriKind.Absolute) };
+    var light = new ResourceDictionary { Source = new Uri("pack://application:,,,/HarnessProxy;component/Themes/Light.xaml", UriKind.Absolute) };
+    var theme = new ResourceDictionary { Source = new Uri("pack://application:,,,/HarnessProxy;component/Themes/Theme.xaml", UriKind.Absolute) };
+
+    Assert(dark.Count > 0 && light.Count > 0 && theme.Count > 0, "Theme resource dictionaries should not be empty");
+    Assert(theme.Contains("SlidingSegmentButton"), "Theme.xaml missing SlidingSegmentButton style");
+    Assert(theme.Contains("ToggleSwitch"), "Theme.xaml missing ToggleSwitch style");
+}));
 
 Console.WriteLine($"\nResult: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

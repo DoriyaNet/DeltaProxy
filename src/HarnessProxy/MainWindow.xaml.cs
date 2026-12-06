@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -13,6 +14,11 @@ namespace HarnessProxy;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _vm;
+    private readonly Dictionary<string, (int Order, FrameworkElement Element)> _pages;
+    private readonly Dictionary<string, RadioButton> _navButtons;
+    private string _currentPageKey;
+    private int _pageAnimSeq;
+    private bool _navIndicatorInitialized;
     private bool _isCatalogTagsOpen;
     private int _catalogDrawerAnimSeq;
 
@@ -23,9 +29,38 @@ public partial class MainWindow : Window
         _vm = vm;
         DataContext = vm;
         InitializeComponent();
+
+        _pages = new Dictionary<string, (int Order, FrameworkElement Element)>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["home"] = (0, PageHome),
+            ["catalog"] = (1, PageCatalog),
+            ["stats"] = (2, PageStats),
+            ["logs"] = (3, PageLogs),
+            ["settings"] = (4, PageSettings),
+            ["about"] = (5, PageAbout),
+        };
+        _navButtons = new Dictionary<string, RadioButton>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["home"] = NavHome,
+            ["catalog"] = NavCatalog,
+            ["stats"] = NavStats,
+            ["logs"] = NavLogs,
+            ["settings"] = NavSettings,
+            ["about"] = NavAbout,
+        };
+        _currentPageKey = NormalizePageKey(_vm.SelectedPage);
+        InitializePagesImmediate(_currentPageKey);
+
         ProxyPasswordBox.Password = vm.ProxyPass;
         StateChanged += (_, _) => OnStateChanged();
         SourceInitialized += (_, _) => ThemeManager.AttachWindow(this);
+        Loaded += (_, _) =>
+        {
+            UpdateNavIndicator(_currentPageKey, animate: false);
+            AnimateWindowEntrance();
+        };
+        NavHost.Loaded += (_, _) => UpdateNavIndicator(_currentPageKey, animate: false);
+        NavHost.SizeChanged += (_, _) => UpdateNavIndicator(_currentPageKey, animate: false);
         PreviewMouseDown += Window_PreviewMouseDown;
         _vm.PropertyChanged += OnViewModelPropertyChanged;
     }
@@ -72,15 +107,354 @@ public partial class MainWindow : Window
         Topmost = true;
         Topmost = false;
         Focus();
+        AnimateWindowEntrance();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.SelectedPage) &&
-            !string.Equals(_vm.SelectedPage, "catalog", StringComparison.OrdinalIgnoreCase))
+        switch (e.PropertyName)
         {
-            SetCatalogTagsOpen(false, animate: false);
+            case nameof(MainViewModel.SelectedPage):
+            {
+                var target = NormalizePageKey(_vm.SelectedPage);
+                TransitionToPage(target);
+                UpdateNavIndicator(target, animate: true);
+                if (!string.Equals(target, "catalog", StringComparison.OrdinalIgnoreCase))
+                    SetCatalogTagsOpen(false, animate: false);
+                break;
+            }
+            case nameof(MainViewModel.SelectedCategory):
+                AnimateServicesList();
+                break;
+            case nameof(MainViewModel.Theme):
+                AnimateThemeSwitch();
+                break;
+            case nameof(MainViewModel.SearchResults):
+                if (string.Equals(_currentPageKey, "catalog", StringComparison.OrdinalIgnoreCase) &&
+                    _vm.SearchResults.Count > 0)
+                {
+                    AnimateCatalogResults();
+                }
+                break;
         }
+    }
+
+    private string NormalizePageKey(string? pageKey) =>
+        !string.IsNullOrWhiteSpace(pageKey) && _pages.ContainsKey(pageKey) ? pageKey : "home";
+
+    private void InitializePagesImmediate(string activeKey)
+    {
+        foreach (var (key, (_, el)) in _pages)
+        {
+            ClearPageAnimations(el);
+            if (string.Equals(key, activeKey, StringComparison.OrdinalIgnoreCase))
+            {
+                el.Visibility = Visibility.Visible;
+                el.Opacity = 1;
+                el.IsHitTestVisible = true;
+                Panel.SetZIndex(el, 2);
+            }
+            else
+            {
+                el.Visibility = Visibility.Collapsed;
+                el.Opacity = 1;
+                el.IsHitTestVisible = false;
+                Panel.SetZIndex(el, 0);
+            }
+        }
+    }
+
+    private static void ClearPageAnimations(FrameworkElement el)
+    {
+        el.BeginAnimation(OpacityProperty, null);
+        if (el.RenderTransform is TranslateTransform tt)
+        {
+            tt.BeginAnimation(TranslateTransform.XProperty, null);
+            tt.BeginAnimation(TranslateTransform.YProperty, null);
+            tt.X = 0;
+            tt.Y = 0;
+        }
+    }
+
+    private void TransitionToPage(string targetKey)
+    {
+        if (string.Equals(targetKey, _currentPageKey, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var oldKey = _currentPageKey;
+        _currentPageKey = targetKey;
+
+        if (!_pages.TryGetValue(oldKey, out var oldEntry) || !_pages.TryGetValue(targetKey, out var newEntry))
+        {
+            InitializePagesImmediate(targetKey);
+            return;
+        }
+
+        int seq = ++_pageAnimSeq;
+        int dir = newEntry.Order >= oldEntry.Order ? 1 : -1;
+
+        foreach (var (key, (_, el)) in _pages)
+        {
+            if (string.Equals(key, oldKey, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(key, targetKey, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            ClearPageAnimations(el);
+            el.Visibility = Visibility.Collapsed;
+            el.Opacity = 1;
+            el.IsHitTestVisible = false;
+            Panel.SetZIndex(el, 0);
+        }
+
+        var oldEl = oldEntry.Element;
+        var newEl = newEntry.Element;
+
+        // 旧页面淡出并轻微小幅反方向退场
+        if (oldEl.Visibility == Visibility.Visible)
+        {
+            var oldTt = oldEl.RenderTransform as TranslateTransform;
+            double oldStartOpacity = oldEl.Opacity;
+            oldEl.BeginAnimation(OpacityProperty, null);
+            oldEl.Opacity = oldStartOpacity;
+            oldEl.IsHitTestVisible = false;
+            Panel.SetZIndex(oldEl, 1);
+
+            var outEase = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var fadeOut = new DoubleAnimation(oldStartOpacity, 0, TimeSpan.FromMilliseconds(115))
+            {
+                EasingFunction = outEase
+            };
+            fadeOut.Completed += (_, _) =>
+            {
+                if (_pageAnimSeq != seq && string.Equals(_currentPageKey, oldKey, StringComparison.OrdinalIgnoreCase))
+                    return;
+                if (!string.Equals(_currentPageKey, oldKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    ClearPageAnimations(oldEl);
+                    oldEl.Visibility = Visibility.Collapsed;
+                    oldEl.Opacity = 1;
+                    Panel.SetZIndex(oldEl, 0);
+                }
+            };
+            oldEl.BeginAnimation(OpacityProperty, fadeOut);
+
+            if (oldTt is not null)
+            {
+                double curY = oldTt.Y;
+                oldTt.BeginAnimation(TranslateTransform.YProperty, null);
+                oldTt.Y = curY;
+                var slideOut = new DoubleAnimation(curY, -dir * 10, TimeSpan.FromMilliseconds(140))
+                {
+                    EasingFunction = outEase
+                };
+                oldTt.BeginAnimation(TranslateTransform.YProperty, slideOut);
+            }
+        }
+
+        // 新页面从方向侧滑入并淡入
+        ClearPageAnimations(newEl);
+        newEl.Visibility = Visibility.Visible;
+        newEl.IsHitTestVisible = true;
+        newEl.Opacity = 0;
+        Panel.SetZIndex(newEl, 2);
+
+        var fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        fadeIn.Completed += (_, _) =>
+        {
+            if (_pageAnimSeq != seq) return;
+            newEl.BeginAnimation(OpacityProperty, null);
+            newEl.Opacity = 1;
+        };
+        newEl.BeginAnimation(OpacityProperty, fadeIn);
+
+        if (newEl.RenderTransform is TranslateTransform newTt)
+        {
+            newTt.Y = dir * 16;
+            var slideIn = new DoubleAnimation(dir * 16, 0, TimeSpan.FromMilliseconds(260))
+            {
+                EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+            };
+            slideIn.Completed += (_, _) =>
+            {
+                if (_pageAnimSeq != seq) return;
+                newTt.BeginAnimation(TranslateTransform.YProperty, null);
+                newTt.Y = 0;
+            };
+            newTt.BeginAnimation(TranslateTransform.YProperty, slideIn);
+        }
+    }
+
+    private void UpdateNavIndicator(string pageKey, bool animate)
+    {
+        if (!_navButtons.TryGetValue(pageKey, out var btn) || !NavHost.IsLoaded || btn.ActualHeight <= 0)
+            return;
+
+        var topLeft = btn.TranslatePoint(new Point(0, 0), NavHost);
+        double targetY = topLeft.Y + (btn.ActualHeight - NavActiveIndicator.Height) / 2.0;
+
+        if (!animate || !_navIndicatorInitialized)
+        {
+            NavIndicatorTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+            NavIndicatorScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            NavIndicatorTranslate.Y = targetY;
+            NavIndicatorScale.ScaleY = 1.0;
+            _navIndicatorInitialized = true;
+            return;
+        }
+
+        double currentY = NavIndicatorTranslate.Y;
+        NavIndicatorTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+        NavIndicatorScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        NavIndicatorTranslate.Y = currentY;
+        NavIndicatorScale.ScaleY = 1.0;
+
+        var moveAnim = new DoubleAnimation(currentY, targetY, TimeSpan.FromMilliseconds(240))
+        {
+            EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut }
+        };
+        moveAnim.Completed += (_, _) =>
+        {
+            NavIndicatorTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+            NavIndicatorTranslate.Y = targetY;
+        };
+        NavIndicatorTranslate.BeginAnimation(TranslateTransform.YProperty, moveAnim);
+
+        var stretchAnim = new DoubleAnimationUsingKeyFrames();
+        stretchAnim.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        stretchAnim.KeyFrames.Add(new EasingDoubleKeyFrame(1.3, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(100)))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+        stretchAnim.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(240)))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        });
+        stretchAnim.Completed += (_, _) =>
+        {
+            NavIndicatorScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            NavIndicatorScale.ScaleY = 1.0;
+        };
+        NavIndicatorScale.BeginAnimation(ScaleTransform.ScaleYProperty, stretchAnim);
+    }
+
+    private void AnimateWindowEntrance()
+    {
+        if (!IsLoaded) return;
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var duration = TimeSpan.FromMilliseconds(190);
+
+        WindowContentHost.BeginAnimation(OpacityProperty, null);
+        WindowContentScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        WindowContentScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+
+        WindowContentHost.Opacity = 0;
+        WindowContentScale.ScaleX = 0.985;
+        WindowContentScale.ScaleY = 0.985;
+
+        var opacityAnim = new DoubleAnimation(0, 1, duration) { EasingFunction = ease };
+        opacityAnim.Completed += (_, _) =>
+        {
+            WindowContentHost.BeginAnimation(OpacityProperty, null);
+            WindowContentHost.Opacity = 1;
+        };
+
+        var scaleXAnim = new DoubleAnimation(0.985, 1.0, duration) { EasingFunction = ease };
+        scaleXAnim.Completed += (_, _) =>
+        {
+            WindowContentScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            WindowContentScale.ScaleX = 1.0;
+        };
+
+        var scaleYAnim = new DoubleAnimation(0.985, 1.0, duration) { EasingFunction = ease };
+        scaleYAnim.Completed += (_, _) =>
+        {
+            WindowContentScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            WindowContentScale.ScaleY = 1.0;
+        };
+
+        WindowContentHost.BeginAnimation(OpacityProperty, opacityAnim);
+        WindowContentScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleXAnim);
+        WindowContentScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleYAnim);
+    }
+
+    private void AnimateServicesList()
+    {
+        if (!IsLoaded || PageHome.Visibility != Visibility.Visible)
+            return;
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+        ServicesListHost.BeginAnimation(OpacityProperty, null);
+        ServicesListTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+        ServicesListHost.Opacity = 0.25;
+        ServicesListTranslate.Y = 8;
+
+        var fadeAnim = new DoubleAnimation(0.25, 1.0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease };
+        fadeAnim.Completed += (_, _) =>
+        {
+            ServicesListHost.BeginAnimation(OpacityProperty, null);
+            ServicesListHost.Opacity = 1.0;
+        };
+
+        var slideAnim = new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease };
+        slideAnim.Completed += (_, _) =>
+        {
+            ServicesListTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+            ServicesListTranslate.Y = 0;
+        };
+
+        ServicesListHost.BeginAnimation(OpacityProperty, fadeAnim);
+        ServicesListTranslate.BeginAnimation(TranslateTransform.YProperty, slideAnim);
+    }
+
+    private void AnimateThemeSwitch()
+    {
+        if (!IsLoaded) return;
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+        ThemeToggleRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+        ThemeToggleRotate.Angle = -120;
+        var spinAnim = new DoubleAnimation(-120, 0, TimeSpan.FromMilliseconds(280)) { EasingFunction = ease };
+        spinAnim.Completed += (_, _) =>
+        {
+            ThemeToggleRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+            ThemeToggleRotate.Angle = 0;
+        };
+        ThemeToggleRotate.BeginAnimation(RotateTransform.AngleProperty, spinAnim);
+
+        PageHost.BeginAnimation(OpacityProperty, null);
+        PageHost.Opacity = 0.78;
+        var fadeAnim = new DoubleAnimation(0.78, 1.0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease };
+        fadeAnim.Completed += (_, _) =>
+        {
+            PageHost.BeginAnimation(OpacityProperty, null);
+            PageHost.Opacity = 1.0;
+        };
+        PageHost.BeginAnimation(OpacityProperty, fadeAnim);
+    }
+
+    private void AnimateCatalogResults()
+    {
+        if (!IsLoaded || PageCatalog.Visibility != Visibility.Visible)
+            return;
+
+        CatalogResultsList.BeginAnimation(OpacityProperty, null);
+        CatalogResultsList.Opacity = 0.65;
+        var fadeAnim = new DoubleAnimation(0.65, 1.0, TimeSpan.FromMilliseconds(140))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        fadeAnim.Completed += (_, _) =>
+        {
+            CatalogResultsList.BeginAnimation(OpacityProperty, null);
+            CatalogResultsList.Opacity = 1.0;
+        };
+        CatalogResultsList.BeginAnimation(OpacityProperty, fadeAnim);
     }
 
     private void CatalogSearchBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) =>

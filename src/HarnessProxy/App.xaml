@@ -13,6 +13,7 @@
             <vm:EqualsToVisibilityConverter x:Key="EqVis" />
             <vm:BoolToVisibilityConverter x:Key="BoolVis" />
             <vm:BoolToVisibilityConverter x:Key="InvBoolVis" Invert="True" />
+            <vm:TruthyToBoolConverter x:Key="ToBool" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

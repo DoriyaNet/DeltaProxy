@@ -5,6 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:HarnessProxy.ViewModels"
         xmlns:core="clr-namespace:HarnessProxy.Core"
+        xmlns:ctrl="clr-namespace:HarnessProxy.Controls"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance vm:MainViewModel}"
         Title="HarnessProxy"
@@ -49,7 +50,10 @@
             <!-- 亮色玻璃表面高光（暗色模式下为完全透明） -->
             <Border Background="{DynamicResource WindowSheenBrush}" IsHitTestVisible="False" />
 
-            <Grid>
+            <Grid x:Name="WindowContentHost" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <ScaleTransform x:Name="WindowContentScale" ScaleX="1" ScaleY="1" />
+                </Grid.RenderTransform>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="192" />
                     <ColumnDefinition Width="*" />
@@ -69,24 +73,37 @@
                                        VerticalAlignment="Center" Margin="10,0,0,0" />
                         </StackPanel>
 
-                        <!-- 扁平导航 -->
-                        <StackPanel>
-                            <RadioButton Style="{StaticResource NavButton}" Tag="&#xE945;" Content="网络加速" GroupName="nav"
-                                         IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=home}" />
-                            <RadioButton Style="{StaticResource NavButton}" Tag="&#xE8F1;" Content="规则库" GroupName="nav"
-                                         IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=catalog}" />
-                            <RadioButton Style="{StaticResource NavButton}" Tag="&#xE9D9;" Content="连接统计" GroupName="nav"
-                                         IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=stats}" />
-                            <RadioButton Style="{StaticResource NavButton}" Tag="&#xE81C;" Content="运行日志" GroupName="nav"
-                                         IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=logs}" />
+                        <!-- 扁平导航 + 统一滑动指示条 -->
+                        <Grid x:Name="NavHost" VerticalAlignment="Top">
+                            <StackPanel>
+                                <RadioButton x:Name="NavHome" Style="{StaticResource NavButton}" Tag="&#xE945;" Content="网络加速" GroupName="nav"
+                                             IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=home}" />
+                                <RadioButton x:Name="NavCatalog" Style="{StaticResource NavButton}" Tag="&#xE8F1;" Content="规则库" GroupName="nav"
+                                             IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=catalog}" />
+                                <RadioButton x:Name="NavStats" Style="{StaticResource NavButton}" Tag="&#xE9D9;" Content="连接统计" GroupName="nav"
+                                             IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=stats}" />
+                                <RadioButton x:Name="NavLogs" Style="{StaticResource NavButton}" Tag="&#xE81C;" Content="运行日志" GroupName="nav"
+                                             IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=logs}" />
 
-                            <Border Height="1" Background="{DynamicResource BorderSubtle}" Margin="16,10" />
+                                <Border Height="1" Background="{DynamicResource BorderSubtle}" Margin="16,10" />
 
-                            <RadioButton Style="{StaticResource NavButton}" Tag="&#xE713;" Content="设置" GroupName="nav"
-                                         IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=settings}" />
-                            <RadioButton Style="{StaticResource NavButton}" Tag="&#xE946;" Content="关于" GroupName="nav"
-                                         IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=about}" />
-                        </StackPanel>
+                                <RadioButton x:Name="NavSettings" Style="{StaticResource NavButton}" Tag="&#xE713;" Content="设置" GroupName="nav"
+                                             IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=settings}" />
+                                <RadioButton x:Name="NavAbout" Style="{StaticResource NavButton}" Tag="&#xE946;" Content="关于" GroupName="nav"
+                                             IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=about}" />
+                            </StackPanel>
+                            <Border x:Name="NavActiveIndicator" Width="3" Height="16" CornerRadius="1.5"
+                                    Background="{DynamicResource NavIndicator}"
+                                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="13,0,0,0"
+                                    IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5" SnapsToDevicePixels="True">
+                                <Border.RenderTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform x:Name="NavIndicatorScale" ScaleX="1" ScaleY="1" />
+                                        <TranslateTransform x:Name="NavIndicatorTranslate" Y="0" />
+                                    </TransformGroup>
+                                </Border.RenderTransform>
+                            </Border>
+                        </Grid>
                     </DockPanel>
                 </Border>
 
@@ -100,9 +117,16 @@
                     <!-- 极简标题栏 -->
                     <Grid Grid.Row="0">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
-                            <Button Style="{StaticResource TitleBarButton}" Content="{Binding ThemeToggleGlyph}"
-                                    FontSize="12" Command="{Binding ToggleThemeCommand}"
-                                    ToolTip="{Binding ThemeToggleTip}" />
+                            <Button Style="{StaticResource TitleBarButton}"
+                                    Command="{Binding ToggleThemeCommand}"
+                                    ToolTip="{Binding ThemeToggleTip}">
+                                <TextBlock Style="{StaticResource Icon}" Text="{Binding ThemeToggleGlyph}"
+                                           FontSize="12" RenderTransformOrigin="0.5,0.5">
+                                    <TextBlock.RenderTransform>
+                                        <RotateTransform x:Name="ThemeToggleRotate" Angle="0" />
+                                    </TextBlock.RenderTransform>
+                                </TextBlock>
+                            </Button>
                             <Border Width="1" Height="14" Background="{DynamicResource BorderSubtle}"
                                     VerticalAlignment="Center" Margin="2,0" />
                             <Button Style="{StaticResource TitleBarButton}" Content="&#xE921;" Click="Minimize_Click" ToolTip="最小化" />
@@ -112,11 +136,13 @@
                     </Grid>
 
                     <!-- 页面内容 -->
-                    <Grid Grid.Row="1">
+                    <Grid x:Name="PageHost" Grid.Row="1" ClipToBounds="True">
 
                         <!-- ========== 1. 网络加速（Steam++ × Vercel 极简布局） ========== -->
-                        <ScrollViewer Style="{StaticResource PageScroll}"
-                                      Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=home}">
+                        <ScrollViewer x:Name="PageHome" Style="{StaticResource PageScroll}">
+                            <ScrollViewer.RenderTransform>
+                                <TranslateTransform X="0" Y="0" />
+                            </ScrollViewer.RenderTransform>
                             <StackPanel>
                                 <!-- 顶部操作行 -->
                                 <DockPanel>
@@ -139,7 +165,10 @@
                                             <TextBlock Text="网络加速" Style="{StaticResource PageTitle}" VerticalAlignment="Center" />
                                             <!-- 紧凑状态徽标 -->
                                             <Border CornerRadius="10" Padding="8,2.5" Margin="10,0,0,0" VerticalAlignment="Center"
-                                                    BorderThickness="1" SnapsToDevicePixels="True">
+                                                    BorderThickness="1" RenderTransformOrigin="0.5,0.5" SnapsToDevicePixels="True">
+                                                <Border.RenderTransform>
+                                                    <ScaleTransform x:Name="StatusBadgeScale" ScaleX="1" ScaleY="1" />
+                                                </Border.RenderTransform>
                                                 <Border.Style>
                                                     <Style TargetType="Border">
                                                         <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
@@ -148,31 +177,103 @@
                                                             <DataTrigger Binding="{Binding IsAccelerating}" Value="True">
                                                                 <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
                                                                 <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
+                                                                <DataTrigger.EnterActions>
+                                                                    <BeginStoryboard>
+                                                                        <Storyboard>
+                                                                            <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)">
+                                                                                <EasingDoubleKeyFrame KeyTime="0:0:0.09" Value="1.05" />
+                                                                                <EasingDoubleKeyFrame KeyTime="0:0:0.22" Value="1.0" />
+                                                                            </DoubleAnimationUsingKeyFrames>
+                                                                            <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)">
+                                                                                <EasingDoubleKeyFrame KeyTime="0:0:0.09" Value="1.05" />
+                                                                                <EasingDoubleKeyFrame KeyTime="0:0:0.22" Value="1.0" />
+                                                                            </DoubleAnimationUsingKeyFrames>
+                                                                        </Storyboard>
+                                                                    </BeginStoryboard>
+                                                                </DataTrigger.EnterActions>
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding IsStatusError}" Value="True">
                                                                 <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
                                                                 <Setter Property="BorderBrush" Value="{DynamicResource DangerBorder}" />
+                                                                <DataTrigger.EnterActions>
+                                                                    <BeginStoryboard>
+                                                                        <Storyboard>
+                                                                            <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)">
+                                                                                <EasingDoubleKeyFrame KeyTime="0:0:0.09" Value="1.05" />
+                                                                                <EasingDoubleKeyFrame KeyTime="0:0:0.22" Value="1.0" />
+                                                                            </DoubleAnimationUsingKeyFrames>
+                                                                            <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)">
+                                                                                <EasingDoubleKeyFrame KeyTime="0:0:0.09" Value="1.05" />
+                                                                                <EasingDoubleKeyFrame KeyTime="0:0:0.22" Value="1.0" />
+                                                                            </DoubleAnimationUsingKeyFrames>
+                                                                        </Storyboard>
+                                                                    </BeginStoryboard>
+                                                                </DataTrigger.EnterActions>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </Border.Style>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Ellipse Width="6" Height="6" VerticalAlignment="Center">
-                                                        <Ellipse.Style>
-                                                            <Style TargetType="Ellipse">
-                                                                <Setter Property="Fill" Value="{DynamicResource TextMuted}" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsAccelerating}" Value="True">
-                                                                        <Setter Property="Fill" Value="{DynamicResource Success}" />
-                                                                    </DataTrigger>
-                                                                    <DataTrigger Binding="{Binding IsStatusError}" Value="True">
-                                                                        <Setter Property="Fill" Value="{DynamicResource Danger}" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Ellipse.Style>
-                                                    </Ellipse>
-                                                    <TextBlock Text="{Binding StatusText}" FontSize="11.5" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                    <Grid Width="12" Height="12" VerticalAlignment="Center">
+                                                        <Ellipse x:Name="StatusPulseRing" Width="6" Height="6"
+                                                                 Fill="{DynamicResource Success}" Opacity="0"
+                                                                 RenderTransformOrigin="0.5,0.5">
+                                                            <Ellipse.RenderTransform>
+                                                                <ScaleTransform x:Name="StatusPulseScale" ScaleX="1" ScaleY="1" />
+                                                            </Ellipse.RenderTransform>
+                                                            <Ellipse.Style>
+                                                                <Style TargetType="Ellipse">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsAccelerating}" Value="True">
+                                                                            <DataTrigger.EnterActions>
+                                                                                <BeginStoryboard x:Name="PulseStory">
+                                                                                    <Storyboard RepeatBehavior="Forever">
+                                                                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                                                                         From="1.0" To="2.4" Duration="0:0:1.8">
+                                                                                            <DoubleAnimation.EasingFunction>
+                                                                                                <CubicEase EasingMode="EaseOut" />
+                                                                                            </DoubleAnimation.EasingFunction>
+                                                                                        </DoubleAnimation>
+                                                                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                                                                         From="1.0" To="2.4" Duration="0:0:1.8">
+                                                                                            <DoubleAnimation.EasingFunction>
+                                                                                                <CubicEase EasingMode="EaseOut" />
+                                                                                            </DoubleAnimation.EasingFunction>
+                                                                                        </DoubleAnimation>
+                                                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                                                         From="0.6" To="0.0" Duration="0:0:1.8">
+                                                                                            <DoubleAnimation.EasingFunction>
+                                                                                                <CubicEase EasingMode="EaseOut" />
+                                                                                            </DoubleAnimation.EasingFunction>
+                                                                                        </DoubleAnimation>
+                                                                                    </Storyboard>
+                                                                                </BeginStoryboard>
+                                                                            </DataTrigger.EnterActions>
+                                                                            <DataTrigger.ExitActions>
+                                                                                <StopStoryboard BeginStoryboardName="PulseStory" />
+                                                                            </DataTrigger.ExitActions>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Ellipse.Style>
+                                                        </Ellipse>
+                                                        <Ellipse Width="6" Height="6" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                            <Ellipse.Style>
+                                                                <Style TargetType="Ellipse">
+                                                                    <Setter Property="Fill" Value="{DynamicResource TextMuted}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsAccelerating}" Value="True">
+                                                                            <Setter Property="Fill" Value="{DynamicResource Success}" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsStatusError}" Value="True">
+                                                                            <Setter Property="Fill" Value="{DynamicResource Danger}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Ellipse.Style>
+                                                        </Ellipse>
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding StatusText}" FontSize="11.5" Margin="4,0,0,0" VerticalAlignment="Center">
                                                         <TextBlock.Style>
                                                             <Style TargetType="TextBlock">
                                                                 <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
@@ -193,13 +294,14 @@
                                     </StackPanel>
                                 </DockPanel>
 
-                                <!-- 报错详情提示条（仅在出错时显示） -->
-                                <Border Margin="0,14,0,0" CornerRadius="6" Padding="12,8" BorderThickness="1"
-                                        Background="{DynamicResource DangerSoft}" BorderBrush="{DynamicResource DangerBorder}"
-                                        Visibility="{Binding IsStatusError, Converter={StaticResource BoolVis}}">
-                                    <TextBlock Text="{Binding StatusDetail}" FontSize="12" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource DangerText}" />
-                                </Border>
+                                <!-- 报错详情提示条（仅在出错时平滑展开） -->
+                                <ctrl:AnimatedDrawer IsOpen="{Binding IsStatusError}" SlideDistance="6">
+                                    <Border Margin="0,14,0,0" CornerRadius="6" Padding="12,8" BorderThickness="1"
+                                            Background="{DynamicResource DangerSoft}" BorderBrush="{DynamicResource DangerBorder}">
+                                        <TextBlock Text="{Binding StatusDetail}" FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource DangerText}" />
+                                    </Border>
+                                </ctrl:AnimatedDrawer>
 
                                 <!-- 紧凑单行指标条（Vercel 细线分割） -->
                                 <Border Margin="0,16,0,0" Style="{StaticResource Card}" Padding="0">
@@ -246,215 +348,212 @@
                                     </Grid>
                                 </Border>
 
-                                <!-- 分类筛选栏 -->
+                                <!-- 分类筛选栏（带滑动胶囊指示器） -->
                                 <Border HorizontalAlignment="Left" Margin="0,18,0,10" CornerRadius="6" Background="{DynamicResource SegmentBg}"
                                         BorderBrush="{DynamicResource BorderDefault}" BorderThickness="1" Padding="1">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton Style="{StaticResource SegmentButton}" MinWidth="64" Height="24" FontSize="11.5"
-                                                     Content="全部服务" GroupName="cat"
-                                                     IsChecked="{Binding SelectedCategory, Converter={StaticResource EqBool}, ConverterParameter=all}" />
-                                        <RadioButton Style="{StaticResource SegmentButton}" MinWidth="64" Height="24" FontSize="11.5"
-                                                     Content="AI 编程" GroupName="cat"
-                                                     IsChecked="{Binding SelectedCategory, Converter={StaticResource EqBool}, ConverterParameter=ai}" />
-                                        <RadioButton Style="{StaticResource SegmentButton}" MinWidth="64" Height="24" FontSize="11.5"
-                                                     Content="代码平台" GroupName="cat"
-                                                     IsChecked="{Binding SelectedCategory, Converter={StaticResource EqBool}, ConverterParameter=dev}" />
-                                        <RadioButton Style="{StaticResource SegmentButton}" MinWidth="64" Height="24" FontSize="11.5"
-                                                     Content="规则库" GroupName="cat"
-                                                     IsChecked="{Binding SelectedCategory, Converter={StaticResource EqBool}, ConverterParameter=community}" />
-                                    </StackPanel>
+                                    <Grid ctrl:Motion.SlidingSegment="True">
+                                        <Border Tag="SegmentThumb" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                                                Margin="2,2,0,2" CornerRadius="6"
+                                                Background="{DynamicResource SegmentActiveBg}"
+                                                BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                                IsHitTestVisible="False" SnapsToDevicePixels="True" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton Style="{StaticResource SlidingSegmentButton}" MinWidth="64" Height="24" FontSize="11.5"
+                                                         Content="全部服务" GroupName="cat"
+                                                         IsChecked="{Binding SelectedCategory, Converter={StaticResource EqBool}, ConverterParameter=all}" />
+                                            <RadioButton Style="{StaticResource SlidingSegmentButton}" MinWidth="64" Height="24" FontSize="11.5"
+                                                         Content="AI 编程" GroupName="cat"
+                                                         IsChecked="{Binding SelectedCategory, Converter={StaticResource EqBool}, ConverterParameter=ai}" />
+                                            <RadioButton Style="{StaticResource SlidingSegmentButton}" MinWidth="64" Height="24" FontSize="11.5"
+                                                         Content="代码平台" GroupName="cat"
+                                                         IsChecked="{Binding SelectedCategory, Converter={StaticResource EqBool}, ConverterParameter=dev}" />
+                                            <RadioButton Style="{StaticResource SlidingSegmentButton}" MinWidth="64" Height="24" FontSize="11.5"
+                                                         Content="规则库" GroupName="cat"
+                                                         IsChecked="{Binding SelectedCategory, Converter={StaticResource EqBool}, ConverterParameter=community}" />
+                                        </StackPanel>
+                                    </Grid>
                                 </Border>
 
                                 <!-- 三级树状服务卡片列表（一级服务 -> 二级子项 -> 三级域名） -->
-                                <ItemsControl ItemsSource="{Binding FilteredServices}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:DomainServiceViewModel}">
-                                            <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,10">
-                                                <StackPanel>
-                                                    <!-- 一级：平台服务头 -->
-                                                    <Border Padding="16,13" Background="Transparent">
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="Auto" />
-                                                                <ColumnDefinition Width="*" />
-                                                                <ColumnDefinition Width="Auto" />
-                                                            </Grid.ColumnDefinitions>
+                                <Grid x:Name="ServicesListHost">
+                                    <Grid.RenderTransform>
+                                        <TranslateTransform x:Name="ServicesListTranslate" Y="0" />
+                                    </Grid.RenderTransform>
+                                    <ItemsControl ItemsSource="{Binding FilteredServices}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:DomainServiceViewModel}">
+                                                <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,10">
+                                                    <StackPanel>
+                                                        <!-- 一级：平台服务头 -->
+                                                        <Border Padding="16,13" Background="Transparent">
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
 
-                                                            <Border Width="34" Height="34" CornerRadius="8" Background="{Binding SoftBrush}" VerticalAlignment="Center">
-                                                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="16" Foreground="{Binding Brush}" />
-                                                            </Border>
+                                                                <Border Width="34" Height="34" CornerRadius="8" Background="{Binding SoftBrush}" VerticalAlignment="Center">
+                                                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="16" Foreground="{Binding Brush}" />
+                                                                </Border>
 
-                                                            <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
-                                                                <StackPanel Orientation="Horizontal">
-                                                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                                    <Border Background="{DynamicResource TagBg}" BorderBrush="{DynamicResource TagBorder}"
-                                                                            BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                                                        <TextBlock Text="{Binding Badge}" FontSize="10.5" Foreground="{DynamicResource TextSecondary}" />
-                                                                    </Border>
-                                                                    <Border CornerRadius="4" Padding="6,1" Margin="6,0,0,0" BorderThickness="1" VerticalAlignment="Center">
-                                                                        <Border.Style>
-                                                                            <Style TargetType="Border">
-                                                                                <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
-                                                                                <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
-                                                                                <Style.Triggers>
-                                                                                    <DataTrigger Binding="{Binding IsEnabled}" Value="True">
-                                                                                        <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
-                                                                                        <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
-                                                                                    </DataTrigger>
-                                                                                </Style.Triggers>
-                                                                            </Style>
-                                                                        </Border.Style>
-                                                                        <TextBlock Text="{Binding StatusText}" FontSize="10.5">
-                                                                            <TextBlock.Style>
-                                                                                <Style TargetType="TextBlock">
-                                                                                    <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                                                <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                                                                    <StackPanel Orientation="Horizontal">
+                                                                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                                        <Border Background="{DynamicResource TagBg}" BorderBrush="{DynamicResource TagBorder}"
+                                                                                BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding Badge}" FontSize="10.5" Foreground="{DynamicResource TextSecondary}" />
+                                                                        </Border>
+                                                                        <Border CornerRadius="4" Padding="6,1" Margin="6,0,0,0" BorderThickness="1" VerticalAlignment="Center">
+                                                                            <Border.Style>
+                                                                                <Style TargetType="Border">
+                                                                                    <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
+                                                                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
                                                                                     <Style.Triggers>
                                                                                         <DataTrigger Binding="{Binding IsEnabled}" Value="True">
-                                                                                            <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
+                                                                                            <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+                                                                                            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
                                                                                         </DataTrigger>
                                                                                     </Style.Triggers>
                                                                                 </Style>
-                                                                            </TextBlock.Style>
-                                                                        </TextBlock>
-                                                                    </Border>
+                                                                            </Border.Style>
+                                                                            <TextBlock Text="{Binding StatusText}" FontSize="10.5">
+                                                                                <TextBlock.Style>
+                                                                                    <Style TargetType="TextBlock">
+                                                                                        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                                                                        <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding IsEnabled}" Value="True">
+                                                                                                <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </TextBlock.Style>
+                                                                            </TextBlock>
+                                                                        </Border>
+                                                                    </StackPanel>
                                                                 </StackPanel>
-                                                            </StackPanel>
 
-                                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                                <Button Style="{StaticResource GhostButton}" Margin="0,0,4,0" Padding="8,4"
-                                                                        Content="移除" Foreground="{DynamicResource DangerText}"
-                                                                        Visibility="{Binding IsRemovable, Converter={StaticResource BoolVis}}"
-                                                                        Command="{Binding DataContext.RemoveServiceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                        CommandParameter="{Binding}" />
-                                                                <Button Style="{StaticResource GhostButton}" Width="28" Height="28" Padding="0" Margin="0,0,8,0"
-                                                                        ToolTip="展开/收起子项"
-                                                                        Command="{Binding DataContext.ToggleServiceExpandCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                        CommandParameter="{Binding}">
-                                                                    <TextBlock FontSize="10.5">
-                                                                        <TextBlock.Style>
-                                                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                                                                <Setter Property="Text" Value="&#xE70D;" />
-                                                                                <Style.Triggers>
-                                                                                    <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                                                                                        <Setter Property="Text" Value="&#xE70E;" />
-                                                                                    </DataTrigger>
-                                                                                </Style.Triggers>
-                                                                            </Style>
-                                                                        </TextBlock.Style>
-                                                                    </TextBlock>
-                                                                </Button>
-                                                                <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsEnabled}" />
-                                                            </StackPanel>
-                                                        </Grid>
-                                                    </Border>
-
-                                                    <!-- 二级：功能子项抽屉 -->
-                                                    <StackPanel Visibility="{Binding IsExpanded, Converter={StaticResource BoolVis}}">
-                                                        <Border Height="1" Background="{DynamicResource BorderSubtle}" />
-                                                        <Border Background="{DynamicResource SurfaceSubtleBg}"
-                                                                BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1"
-                                                                Padding="16,7">
-                                                            <DockPanel>
-                                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                                    <Button Style="{StaticResource GhostButton}" Padding="8,2" FontSize="11" Content="推荐默认"
-                                                                            Command="{Binding DataContext.ResetServiceGroupsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <Button Style="{StaticResource GhostButton}" Margin="0,0,4,0" Padding="8,4"
+                                                                            Content="移除" Foreground="{DynamicResource DangerText}"
+                                                                            Visibility="{Binding IsRemovable, Converter={StaticResource BoolVis}}"
+                                                                            Command="{Binding DataContext.RemoveServiceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                             CommandParameter="{Binding}" />
-                                                                    <Button Style="{StaticResource GhostButton}" Padding="8,2" FontSize="11" Margin="4,0,0,0" Content="全选"
-                                                                            Command="{Binding DataContext.SelectAllServiceGroupsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                            CommandParameter="{Binding}" />
+                                                                    <Button Style="{StaticResource GhostButton}" Width="28" Height="28" Padding="0" Margin="0,0,8,0"
+                                                                            ToolTip="展开/收起子项"
+                                                                            Command="{Binding DataContext.ToggleServiceExpandCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                            CommandParameter="{Binding}">
+                                                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="10.5"
+                                                                                   ctrl:Motion.RotateWhenTrue="{Binding IsExpanded}" />
+                                                                    </Button>
+                                                                    <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsEnabled}" />
                                                                 </StackPanel>
-                                                            </DockPanel>
+                                                            </Grid>
                                                         </Border>
 
-                                                        <ItemsControl ItemsSource="{Binding Groups}">
-                                                            <ItemsControl.ItemTemplate>
-                                                                <DataTemplate DataType="{x:Type vm:DomainGroupViewModel}">
-                                                                    <Border Style="{StaticResource RuleRowBorder}" Padding="24,10,16,10">
-                                                                        <StackPanel>
-                                                                            <Grid>
-                                                                                <Grid.ColumnDefinitions>
-                                                                                    <ColumnDefinition Width="24" />
-                                                                                    <ColumnDefinition Width="*" />
-                                                                                    <ColumnDefinition Width="Auto" />
-                                                                                </Grid.ColumnDefinitions>
-
-                                                                                <TextBlock Text="{Binding Glyph}" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                                                                    <TextBlock.Style>
-                                                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                                                                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
-                                                                                            <Style.Triggers>
-                                                                                                <DataTrigger Binding="{Binding IsEnabled}" Value="True">
-                                                                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-                                                                                                </DataTrigger>
-                                                                                            </Style.Triggers>
-                                                                                        </Style>
-                                                                                    </TextBlock.Style>
-                                                                                </TextBlock>
-
-                                                                                <StackPanel Grid.Column="1" Margin="4,0,12,0" VerticalAlignment="Center">
-                                                                                    <StackPanel Orientation="Horizontal">
-                                                                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
-                                                                                        <Button Style="{StaticResource GhostButton}" Margin="8,0,0,0" Padding="6,2"
-                                                                                                Command="{Binding DataContext.ToggleGroupExpandCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                                                CommandParameter="{Binding}">
-                                                                                            <StackPanel Orientation="Horizontal">
-                                                                                                <TextBlock Text="{Binding CountText}" FontSize="11" />
-                                                                                                <TextBlock FontSize="8.5" Margin="4,1,0,0">
-                                                                                                    <TextBlock.Style>
-                                                                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                                                                                            <Setter Property="Text" Value="&#xE70D;" />
-                                                                                                            <Style.Triggers>
-                                                                                                                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                                                                                                                    <Setter Property="Text" Value="&#xE70E;" />
-                                                                                                                </DataTrigger>
-                                                                                                            </Style.Triggers>
-                                                                                                        </Style>
-                                                                                                    </TextBlock.Style>
-                                                                                                </TextBlock>
-                                                                                            </StackPanel>
-                                                                                        </Button>
-                                                                                    </StackPanel>
-                                                                                </StackPanel>
-
-                                                                                <CheckBox Grid.Column="2" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsEnabled}" />
-                                                                            </Grid>
-
-                                                                            <!-- 三级：展开的具体域名标签（最多展示 80 条防卡顿） -->
-                                                                            <StackPanel Margin="28,8,0,2"
-                                                                                        Visibility="{Binding IsExpanded, Converter={StaticResource BoolVis}}">
-                                                                                <ItemsControl ItemsSource="{Binding PreviewHosts}">
-                                                                                    <ItemsControl.ItemsPanel>
-                                                                                        <ItemsPanelTemplate>
-                                                                                            <WrapPanel />
-                                                                                        </ItemsPanelTemplate>
-                                                                                    </ItemsControl.ItemsPanel>
-                                                                                    <ItemsControl.ItemTemplate>
-                                                                                        <DataTemplate>
-                                                                                            <Border Background="{DynamicResource TagBg}"
-                                                                                                    BorderBrush="{DynamicResource TagBorder}"
-                                                                                                    BorderThickness="1" CornerRadius="4"
-                                                                                                    Padding="7,2.5" Margin="0,0,6,6">
-                                                                                                <TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}"
-                                                                                                           FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
-                                                                                            </Border>
-                                                                                        </DataTemplate>
-                                                                                    </ItemsControl.ItemTemplate>
-                                                                                </ItemsControl>
-                                                                                <TextBlock Text="{Binding MoreHostsText}" FontSize="11"
-                                                                                           Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"
-                                                                                           Visibility="{Binding HasMoreHosts, Converter={StaticResource BoolVis}}" />
-                                                                            </StackPanel>
+                                                        <!-- 二级：功能子项抽屉（平滑展开/收起） -->
+                                                        <ctrl:AnimatedDrawer IsOpen="{Binding IsExpanded}" SlideDistance="10"
+                                                                             OpenDurationMs="250" CloseDurationMs="195">
+                                                            <StackPanel>
+                                                                <Border Height="1" Background="{DynamicResource BorderSubtle}" />
+                                                                <Border Background="{DynamicResource SurfaceSubtleBg}"
+                                                                        BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1"
+                                                                        Padding="16,7">
+                                                                    <DockPanel>
+                                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                            <Button Style="{StaticResource GhostButton}" Padding="8,2" FontSize="11" Content="推荐默认"
+                                                                                    Command="{Binding DataContext.ResetServiceGroupsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                    CommandParameter="{Binding}" />
+                                                                            <Button Style="{StaticResource GhostButton}" Padding="8,2" FontSize="11" Margin="4,0,0,0" Content="全选"
+                                                                                    Command="{Binding DataContext.SelectAllServiceGroupsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                    CommandParameter="{Binding}" />
                                                                         </StackPanel>
-                                                                    </Border>
-                                                                </DataTemplate>
-                                                            </ItemsControl.ItemTemplate>
-                                                        </ItemsControl>
+                                                                    </DockPanel>
+                                                                </Border>
+
+                                                                <ItemsControl ItemsSource="{Binding Groups}">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate DataType="{x:Type vm:DomainGroupViewModel}">
+                                                                            <Border Style="{StaticResource RuleRowBorder}" Padding="24,10,16,10">
+                                                                                <StackPanel>
+                                                                                    <Grid>
+                                                                                        <Grid.ColumnDefinitions>
+                                                                                            <ColumnDefinition Width="24" />
+                                                                                            <ColumnDefinition Width="*" />
+                                                                                            <ColumnDefinition Width="Auto" />
+                                                                                        </Grid.ColumnDefinitions>
+
+                                                                                        <TextBlock Text="{Binding Glyph}" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                                                            <TextBlock.Style>
+                                                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                                                                    <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                                                                                    <Style.Triggers>
+                                                                                                        <DataTrigger Binding="{Binding IsEnabled}" Value="True">
+                                                                                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+                                                                                                        </DataTrigger>
+                                                                                                    </Style.Triggers>
+                                                                                                </Style>
+                                                                                            </TextBlock.Style>
+                                                                                        </TextBlock>
+
+                                                                                        <StackPanel Grid.Column="1" Margin="4,0,12,0" VerticalAlignment="Center">
+                                                                                            <StackPanel Orientation="Horizontal">
+                                                                                                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
+                                                                                                <Button Style="{StaticResource GhostButton}" Margin="8,0,0,0" Padding="6,2"
+                                                                                                        Command="{Binding DataContext.ToggleGroupExpandCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                                        CommandParameter="{Binding}">
+                                                                                                    <StackPanel Orientation="Horizontal">
+                                                                                                        <TextBlock Text="{Binding CountText}" FontSize="11" />
+                                                                                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="8.5" Margin="4,1,0,0"
+                                                                                                                   ctrl:Motion.RotateWhenTrue="{Binding IsExpanded}" />
+                                                                                                    </StackPanel>
+                                                                                                </Button>
+                                                                                            </StackPanel>
+                                                                                        </StackPanel>
+
+                                                                                        <CheckBox Grid.Column="2" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsEnabled}" />
+                                                                                    </Grid>
+
+                                                                                    <!-- 三级：展开的具体域名标签（最多展示 80 条防卡顿） -->
+                                                                                    <ctrl:AnimatedDrawer IsOpen="{Binding IsExpanded}" SlideDistance="6"
+                                                                                                         OpenDurationMs="210" CloseDurationMs="165">
+                                                                                        <StackPanel Margin="28,8,0,2">
+                                                                                            <ItemsControl ItemsSource="{Binding PreviewHosts}">
+                                                                                                <ItemsControl.ItemsPanel>
+                                                                                                    <ItemsPanelTemplate>
+                                                                                                        <WrapPanel />
+                                                                                                    </ItemsPanelTemplate>
+                                                                                                </ItemsControl.ItemsPanel>
+                                                                                                <ItemsControl.ItemTemplate>
+                                                                                                    <DataTemplate>
+                                                                                                        <Border Background="{DynamicResource TagBg}"
+                                                                                                                BorderBrush="{DynamicResource TagBorder}"
+                                                                                                                BorderThickness="1" CornerRadius="4"
+                                                                                                                Padding="7,2.5" Margin="0,0,6,6">
+                                                                                                            <TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}"
+                                                                                                                       FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
+                                                                                                        </Border>
+                                                                                                    </DataTemplate>
+                                                                                                </ItemsControl.ItemTemplate>
+                                                                                            </ItemsControl>
+                                                                                            <TextBlock Text="{Binding MoreHostsText}" FontSize="11"
+                                                                                                       Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"
+                                                                                                       Visibility="{Binding HasMoreHosts, Converter={StaticResource BoolVis}}" />
+                                                                                        </StackPanel>
+                                                                                    </ctrl:AnimatedDrawer>
+                                                                                </StackPanel>
+                                                                            </Border>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </StackPanel>
+                                                        </ctrl:AnimatedDrawer>
                                                     </StackPanel>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
 
                                 <!-- 自定义域名卡片 -->
                                 <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,4">
@@ -481,27 +580,30 @@
                                                        Margin="4,0,12,0" VerticalAlignment="Center" />
                                             <CheckBox Grid.Column="2" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CustomEnabled}" />
                                         </Grid>
-                                        <Grid Margin="32,10,0,2"
-                                              Visibility="{Binding CustomEnabled, Converter={StaticResource BoolVis}}">
-                                            <TextBox Height="68" AcceptsReturn="True" TextWrapping="NoWrap"
-                                                     VerticalContentAlignment="Top" Padding="10,7"
-                                                     FontFamily="{StaticResource MonoFont}" FontSize="12"
-                                                     VerticalScrollBarVisibility="Auto"
-                                                     Text="{Binding CustomHostsText, UpdateSourceTrigger=PropertyChanged}" />
-                                            <TextBlock Text="每行一个域名，如 play.googleapis.com" IsHitTestVisible="False"
-                                                       VerticalAlignment="Top" Margin="12,8,10,0"
-                                                       FontFamily="{StaticResource MonoFont}" FontSize="12"
-                                                       Foreground="{DynamicResource TextMuted}"
-                                                       Visibility="{Binding CustomHostsText, Converter={StaticResource InvBoolVis}}" />
-                                        </Grid>
+                                        <ctrl:AnimatedDrawer IsOpen="{Binding CustomEnabled}" SlideDistance="6">
+                                            <Grid Margin="32,10,0,2">
+                                                <TextBox Height="68" AcceptsReturn="True" TextWrapping="NoWrap"
+                                                         VerticalContentAlignment="Top" Padding="10,7"
+                                                         FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                                         VerticalScrollBarVisibility="Auto"
+                                                         Text="{Binding CustomHostsText, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBlock Text="每行一个域名，如 play.googleapis.com" IsHitTestVisible="False"
+                                                           VerticalAlignment="Top" Margin="12,8,10,0"
+                                                           FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                                           Foreground="{DynamicResource TextMuted}"
+                                                           Visibility="{Binding CustomHostsText, Converter={StaticResource InvBoolVis}}" />
+                                            </Grid>
+                                        </ctrl:AnimatedDrawer>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
 
                         <!-- ========== 1.5 规则库（v2fly GeoSite 搜索与添加） ========== -->
-                        <Grid Margin="28,8,28,20"
-                              Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=catalog}">
+                        <Grid x:Name="PageCatalog" Margin="28,8,28,20">
+                            <Grid.RenderTransform>
+                                <TranslateTransform X="0" Y="0" />
+                            </Grid.RenderTransform>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
@@ -629,21 +731,22 @@
                                 </Border>
 
                                 <!-- 快捷添加任意合法域名 -->
-                                <Border Style="{StaticResource SubtleCard}" Margin="0,10,0,0"
-                                        Visibility="{Binding CanQuickAddDomain, Converter={StaticResource BoolVis}}">
-                                    <DockPanel>
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0"
-                                                Content="直接添加" Command="{Binding AddQuickDomainServiceCommand}" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding QuickAddDomainText}" FontSize="12.5" FontWeight="Medium"
-                                                   Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                    </DockPanel>
-                                </Border>
+                                <ctrl:AnimatedDrawer IsOpen="{Binding CanQuickAddDomain}" SlideDistance="6">
+                                    <Border Style="{StaticResource SubtleCard}" Margin="0,10,0,0">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0"
+                                                    Content="直接添加" Command="{Binding AddQuickDomainServiceCommand}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding QuickAddDomainText}" FontSize="12.5" FontWeight="Medium"
+                                                       Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        </DockPanel>
+                                    </Border>
+                                </ctrl:AnimatedDrawer>
                             </StackPanel>
 
                             <!-- 虚拟化搜索结果列表 -->
                             <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,10,0,0" Padding="0">
                                 <Grid>
-                                    <ListBox ItemsSource="{Binding SearchResults}"
+                                    <ListBox x:Name="CatalogResultsList" ItemsSource="{Binding SearchResults}"
                                              Background="Transparent" BorderThickness="0" Padding="0"
                                              Foreground="{DynamicResource TextPrimary}"
                                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -711,18 +814,8 @@
                                                                         CommandParameter="{Binding}">
                                                                     <StackPanel Orientation="Horizontal">
                                                                         <TextBlock Text="预览" FontSize="11.5" />
-                                                                        <TextBlock FontSize="8.5" Margin="4,1,0,0">
-                                                                            <TextBlock.Style>
-                                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                                                                    <Setter Property="Text" Value="&#xE70D;" />
-                                                                                    <Style.Triggers>
-                                                                                        <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                                                                                            <Setter Property="Text" Value="&#xE70E;" />
-                                                                                        </DataTrigger>
-                                                                                    </Style.Triggers>
-                                                                                </Style>
-                                                                            </TextBlock.Style>
-                                                                        </TextBlock>
+                                                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="8.5" Margin="4,1,0,0"
+                                                                                   ctrl:Motion.RotateWhenTrue="{Binding IsExpanded}" />
                                                                     </StackPanel>
                                                                 </Button>
 
@@ -740,30 +833,32 @@
                                                         </Grid>
 
                                                         <!-- 展开的预览域名列表 -->
-                                                        <StackPanel Margin="0,10,0,2"
-                                                                    Visibility="{Binding IsExpanded, Converter={StaticResource BoolVis}}">
-                                                            <ItemsControl ItemsSource="{Binding PreviewHosts}">
-                                                                <ItemsControl.ItemsPanel>
-                                                                    <ItemsPanelTemplate>
-                                                                        <WrapPanel />
-                                                                    </ItemsPanelTemplate>
-                                                                </ItemsControl.ItemsPanel>
-                                                                <ItemsControl.ItemTemplate>
-                                                                    <DataTemplate>
-                                                                        <Border Background="{DynamicResource TagBg}"
-                                                                                BorderBrush="{DynamicResource TagBorder}"
-                                                                                BorderThickness="1" CornerRadius="4"
-                                                                                Padding="7,2.5" Margin="0,0,6,6">
-                                                                            <TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}"
-                                                                                       FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
-                                                                        </Border>
-                                                                    </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
-                                                            </ItemsControl>
-                                                            <TextBlock Text="{Binding MorePreviewText}" FontSize="11"
-                                                                       Foreground="{DynamicResource TextMuted}"
-                                                                       Visibility="{Binding HasMorePreviewHosts, Converter={StaticResource BoolVis}}" />
-                                                        </StackPanel>
+                                                        <ctrl:AnimatedDrawer IsOpen="{Binding IsExpanded}" SlideDistance="6"
+                                                                             OpenDurationMs="210" CloseDurationMs="165">
+                                                            <StackPanel Margin="0,10,0,2">
+                                                                <ItemsControl ItemsSource="{Binding PreviewHosts}">
+                                                                    <ItemsControl.ItemsPanel>
+                                                                        <ItemsPanelTemplate>
+                                                                            <WrapPanel />
+                                                                        </ItemsPanelTemplate>
+                                                                    </ItemsControl.ItemsPanel>
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <Border Background="{DynamicResource TagBg}"
+                                                                                    BorderBrush="{DynamicResource TagBorder}"
+                                                                                    BorderThickness="1" CornerRadius="4"
+                                                                                    Padding="7,2.5" Margin="0,0,6,6">
+                                                                                <TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}"
+                                                                                           FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
+                                                                            </Border>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                                <TextBlock Text="{Binding MorePreviewText}" FontSize="11"
+                                                                           Foreground="{DynamicResource TextMuted}"
+                                                                           Visibility="{Binding HasMorePreviewHosts, Converter={StaticResource BoolVis}}" />
+                                                            </StackPanel>
+                                                        </ctrl:AnimatedDrawer>
                                                     </StackPanel>
                                                 </Border>
                                             </DataTemplate>
@@ -781,8 +876,10 @@
                         </Grid>
 
                         <!-- ========== 3. 连接统计 ========== -->
-                        <Grid Margin="28,8,28,20"
-                              Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=stats}">
+                        <Grid x:Name="PageStats" Margin="28,8,28,20">
+                            <Grid.RenderTransform>
+                                <TranslateTransform X="0" Y="0" />
+                            </Grid.RenderTransform>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
@@ -877,8 +974,10 @@
                         </Grid>
 
                         <!-- ========== 5. 运行日志 ========== -->
-                        <Grid Margin="28,8,28,20"
-                              Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=logs}">
+                        <Grid x:Name="PageLogs" Margin="28,8,28,20">
+                            <Grid.RenderTransform>
+                                <TranslateTransform X="0" Y="0" />
+                            </Grid.RenderTransform>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
@@ -969,8 +1068,10 @@
                         </Grid>
 
                         <!-- ========== 6. 设置 ========== -->
-                        <ScrollViewer Style="{StaticResource PageScroll}"
-                                      Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=settings}">
+                        <ScrollViewer x:Name="PageSettings" Style="{StaticResource PageScroll}">
+                            <ScrollViewer.RenderTransform>
+                                <TranslateTransform X="0" Y="0" />
+                            </ScrollViewer.RenderTransform>
                             <StackPanel>
                                 <TextBlock Text="设置" Style="{StaticResource PageTitle}" Margin="0,0,0,18" />
 
@@ -980,12 +1081,19 @@
                                         <TextBlock Text="协议" Style="{StaticResource Label}" />
                                         <Border HorizontalAlignment="Left" CornerRadius="6" Background="{DynamicResource SegmentBg}"
                                                 BorderBrush="{DynamicResource BorderDefault}" BorderThickness="1" Padding="1">
-                                            <StackPanel Orientation="Horizontal">
-                                                <RadioButton Style="{StaticResource SegmentButton}" Content="SOCKS5" GroupName="ptype"
-                                                             IsChecked="{Binding ProxyType, Converter={StaticResource EqBool}, ConverterParameter=socks5}" />
-                                                <RadioButton Style="{StaticResource SegmentButton}" Content="HTTP" GroupName="ptype"
-                                                             IsChecked="{Binding ProxyType, Converter={StaticResource EqBool}, ConverterParameter=http}" />
-                                            </StackPanel>
+                                            <Grid ctrl:Motion.SlidingSegment="True">
+                                                <Border Tag="SegmentThumb" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                                                        Margin="2,2,0,2" CornerRadius="6"
+                                                        Background="{DynamicResource SegmentActiveBg}"
+                                                        BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                                        IsHitTestVisible="False" SnapsToDevicePixels="True" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton Style="{StaticResource SlidingSegmentButton}" Content="SOCKS5" GroupName="ptype"
+                                                                 IsChecked="{Binding ProxyType, Converter={StaticResource EqBool}, ConverterParameter=socks5}" />
+                                                    <RadioButton Style="{StaticResource SlidingSegmentButton}" Content="HTTP" GroupName="ptype"
+                                                                 IsChecked="{Binding ProxyType, Converter={StaticResource EqBool}, ConverterParameter=http}" />
+                                                </StackPanel>
+                                            </Grid>
                                         </Border>
 
                                         <Grid Margin="0,16,0,0">
@@ -1026,71 +1134,73 @@
                                         </StackPanel>
 
                                         <!-- 测试结果 -->
-                                        <Border Margin="0,14,0,0" CornerRadius="6" Padding="12,9" BorderThickness="1"
-                                                Visibility="{Binding TestResult, Converter={StaticResource BoolVis}}">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding TestOk}" Value="True">
-                                                            <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
-                                                            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding TestOk}" Value="False">
-                                                            <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
-                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBorder}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <TextBlock Text="{Binding TestResult}" TextWrapping="Wrap" FontSize="12">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                                        <ctrl:AnimatedDrawer IsOpen="{Binding TestResult, Converter={StaticResource ToBool}}" SlideDistance="6">
+                                            <Border Margin="0,14,0,0" CornerRadius="6" Padding="12,9" BorderThickness="1">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding TestOk}" Value="True">
-                                                                <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
+                                                                <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding TestOk}" Value="False">
-                                                                <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+                                                                <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBorder}" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Border>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding TestResult}" TextWrapping="Wrap" FontSize="12">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding TestOk}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding TestOk}" Value="False">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                        </ctrl:AnimatedDrawer>
                                     </StackPanel>
                                 </Border>
 
                                 <!-- 自动检测结果 -->
-                                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16"
-                                        Visibility="{Binding DetectText, Converter={StaticResource BoolVis}}">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding DetectText}" Style="{StaticResource SubText}" />
-                                        <ItemsControl ItemsSource="{Binding DetectedProxies}" Margin="0,8,0,0">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="{x:Type core:DetectedProxy}">
-                                                    <Button Margin="0,6,0,0" HorizontalContentAlignment="Stretch"
-                                                            Command="{Binding DataContext.ApplyDetectedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                            CommandParameter="{Binding}">
-                                                        <Button.Style>
-                                                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-                                                                <Setter Property="HorizontalAlignment" Value="Stretch" />
-                                                                <Setter Property="Height" Value="36" />
-                                                            </Style>
-                                                        </Button.Style>
-                                                        <DockPanel>
-                                                            <TextBlock DockPanel.Dock="Right" Text="使用" FontWeight="Medium" Foreground="{DynamicResource TextPrimary}" />
-                                                            <Ellipse Width="6" Height="6" Fill="{DynamicResource Success}" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                                            <TextBlock Text="{Binding Display}" FontFamily="{StaticResource MonoFont}" FontSize="12.5" VerticalAlignment="Center" />
-                                                        </DockPanel>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Border>
+                                <ctrl:AnimatedDrawer IsOpen="{Binding DetectText, Converter={StaticResource ToBool}}" SlideDistance="8">
+                                    <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding DetectText}" Style="{StaticResource SubText}" />
+                                            <ItemsControl ItemsSource="{Binding DetectedProxies}" Margin="0,8,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type core:DetectedProxy}">
+                                                        <Button Margin="0,6,0,0" HorizontalContentAlignment="Stretch"
+                                                                Command="{Binding DataContext.ApplyDetectedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}">
+                                                            <Button.Style>
+                                                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                                                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                                                    <Setter Property="Height" Value="36" />
+                                                                </Style>
+                                                            </Button.Style>
+                                                            <DockPanel>
+                                                                <TextBlock DockPanel.Dock="Right" Text="使用" FontWeight="Medium" Foreground="{DynamicResource TextPrimary}" />
+                                                                <Ellipse Width="6" Height="6" Fill="{DynamicResource Success}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                                <TextBlock Text="{Binding Display}" FontFamily="{StaticResource MonoFont}" FontSize="12.5" VerticalAlignment="Center" />
+                                                            </DockPanel>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </ctrl:AnimatedDrawer>
 
                                 <TextBlock Text="外观" Style="{StaticResource SectionTitle}" Margin="2,20,0,8" />
                                 <Border Style="{StaticResource Card}" Padding="0">
@@ -1098,12 +1208,19 @@
                                         <Border DockPanel.Dock="Right" CornerRadius="6" Background="{DynamicResource SegmentBg}"
                                                 BorderBrush="{DynamicResource BorderDefault}" BorderThickness="1" Padding="1"
                                                 VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal">
-                                                <RadioButton Style="{StaticResource SegmentButton}" Content="纯黑暗色" GroupName="theme"
-                                                             IsChecked="{Binding Theme, Converter={StaticResource EqBool}, ConverterParameter=dark}" />
-                                                <RadioButton Style="{StaticResource SegmentButton}" Content="亮色玻璃" GroupName="theme"
-                                                             IsChecked="{Binding Theme, Converter={StaticResource EqBool}, ConverterParameter=light}" />
-                                            </StackPanel>
+                                            <Grid ctrl:Motion.SlidingSegment="True">
+                                                <Border Tag="SegmentThumb" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                                                        Margin="2,2,0,2" CornerRadius="6"
+                                                        Background="{DynamicResource SegmentActiveBg}"
+                                                        BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                                        IsHitTestVisible="False" SnapsToDevicePixels="True" />
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton Style="{StaticResource SlidingSegmentButton}" Content="纯黑暗色" GroupName="theme"
+                                                                 IsChecked="{Binding Theme, Converter={StaticResource EqBool}, ConverterParameter=dark}" />
+                                                    <RadioButton Style="{StaticResource SlidingSegmentButton}" Content="亮色玻璃" GroupName="theme"
+                                                                 IsChecked="{Binding Theme, Converter={StaticResource EqBool}, ConverterParameter=light}" />
+                                                </StackPanel>
+                                            </Grid>
                                         </Border>
                                         <TextBlock Text="界面主题" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
                                     </DockPanel>
@@ -1188,11 +1305,62 @@
                         </ScrollViewer>
 
                         <!-- ========== 7. 关于 ========== -->
-                        <Grid Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=about}">
+                        <Grid x:Name="PageAbout">
+                            <Grid.RenderTransform>
+                                <TranslateTransform X="0" Y="0" />
+                            </Grid.RenderTransform>
                             <Border Style="{StaticResource Card}" Padding="24,20"
                                     HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,28">
                                 <StackPanel Orientation="Horizontal">
-                                    <Border Width="44" Height="44" CornerRadius="10" Background="{DynamicResource LogoBg}">
+                                    <Border Width="44" Height="44" CornerRadius="10" Background="{DynamicResource LogoBg}"
+                                            RenderTransformOrigin="0.5,0.5">
+                                        <Border.RenderTransform>
+                                            <ScaleTransform ScaleX="1" ScaleY="1" />
+                                        </Border.RenderTransform>
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Trigger.EnterActions>
+                                                            <BeginStoryboard>
+                                                                <Storyboard>
+                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                                                     To="1.06" Duration="0:0:0.18">
+                                                                        <DoubleAnimation.EasingFunction>
+                                                                            <CubicEase EasingMode="EaseOut" />
+                                                                        </DoubleAnimation.EasingFunction>
+                                                                    </DoubleAnimation>
+                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                                                     To="1.06" Duration="0:0:0.18">
+                                                                        <DoubleAnimation.EasingFunction>
+                                                                            <CubicEase EasingMode="EaseOut" />
+                                                                        </DoubleAnimation.EasingFunction>
+                                                                    </DoubleAnimation>
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </Trigger.EnterActions>
+                                                        <Trigger.ExitActions>
+                                                            <BeginStoryboard>
+                                                                <Storyboard>
+                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                                                     To="1.0" Duration="0:0:0.18">
+                                                                        <DoubleAnimation.EasingFunction>
+                                                                            <CubicEase EasingMode="EaseOut" />
+                                                                        </DoubleAnimation.EasingFunction>
+                                                                    </DoubleAnimation>
+                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                                                                                     To="1.0" Duration="0:0:0.18">
+                                                                        <DoubleAnimation.EasingFunction>
+                                                                            <CubicEase EasingMode="EaseOut" />
+                                                                        </DoubleAnimation.EasingFunction>
+                                                                    </DoubleAnimation>
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </Trigger.ExitActions>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
                                         <TextBlock Style="{StaticResource Icon}" Text="&#xE945;" FontSize="22" Foreground="{DynamicResource LogoFg}" />
                                     </Border>
                                     <StackPanel Margin="16,0,0,0" VerticalAlignment="Center" Orientation="Horizontal">
