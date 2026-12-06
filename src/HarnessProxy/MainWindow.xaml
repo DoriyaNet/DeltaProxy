@@ -484,86 +484,26 @@
                                                                                    ctrl:Motion.RotateWhenTrue="{Binding IsExpanded}" />
                                                                     </Button>
                                                                     <Border Margin="0,0,10,0" CornerRadius="10" Padding="7,2" BorderThickness="1"
-                                                                            VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" SnapsToDevicePixels="True"
+                                                                            VerticalAlignment="Center" SnapsToDevicePixels="True"
                                                                             ToolTip="{Binding PingDetail}"
+                                                                            ctrl:Motion.PingBadgeState="{Binding PingLevel}"
                                                                             Visibility="{Binding HasPingBadge, Converter={StaticResource BoolVis}}">
-                                                                        <Border.RenderTransform>
-                                                                            <ScaleTransform ScaleX="1" ScaleY="1" />
-                                                                        </Border.RenderTransform>
                                                                         <Border.Style>
                                                                             <Style TargetType="Border">
                                                                                 <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
                                                                                 <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
                                                                                 <Style.Triggers>
-                                                                                    <DataTrigger Binding="{Binding PingLevel}" Value="testing">
-                                                                                        <DataTrigger.EnterActions>
-                                                                                            <BeginStoryboard x:Name="SvcPingPulse">
-                                                                                                <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                                                                     From="1.0" To="0.45" Duration="0:0:0.65" />
-                                                                                                </Storyboard>
-                                                                                            </BeginStoryboard>
-                                                                                        </DataTrigger.EnterActions>
-                                                                                        <DataTrigger.ExitActions>
-                                                                                            <StopStoryboard BeginStoryboardName="SvcPingPulse" />
-                                                                                        </DataTrigger.ExitActions>
-                                                                                    </DataTrigger>
                                                                                     <DataTrigger Binding="{Binding PingLevel}" Value="good">
                                                                                         <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
                                                                                         <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
-                                                                                        <DataTrigger.EnterActions>
-                                                                                            <BeginStoryboard>
-                                                                                                <Storyboard>
-                                                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.3" To="1" Duration="0:0:0.18">
-                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                                    </DoubleAnimation>
-                                                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.90" To="1" Duration="0:0:0.18">
-                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                                    </DoubleAnimation>
-                                                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.90" To="1" Duration="0:0:0.18">
-                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                                    </DoubleAnimation>
-                                                                                                </Storyboard>
-                                                                                            </BeginStoryboard>
-                                                                                        </DataTrigger.EnterActions>
                                                                                     </DataTrigger>
                                                                                     <DataTrigger Binding="{Binding PingLevel}" Value="warn">
                                                                                         <Setter Property="Background" Value="{DynamicResource WarnSoft}" />
                                                                                         <Setter Property="BorderBrush" Value="{DynamicResource WarnBorder}" />
-                                                                                        <DataTrigger.EnterActions>
-                                                                                            <BeginStoryboard>
-                                                                                                <Storyboard>
-                                                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.3" To="1" Duration="0:0:0.18">
-                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                                    </DoubleAnimation>
-                                                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.90" To="1" Duration="0:0:0.18">
-                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                                    </DoubleAnimation>
-                                                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.90" To="1" Duration="0:0:0.18">
-                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                                    </DoubleAnimation>
-                                                                                                </Storyboard>
-                                                                                            </BeginStoryboard>
-                                                                                        </DataTrigger.EnterActions>
                                                                                     </DataTrigger>
                                                                                     <DataTrigger Binding="{Binding PingLevel}" Value="bad">
                                                                                         <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
                                                                                         <Setter Property="BorderBrush" Value="{DynamicResource DangerBorder}" />
-                                                                                        <DataTrigger.EnterActions>
-                                                                                            <BeginStoryboard>
-                                                                                                <Storyboard>
-                                                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.3" To="1" Duration="0:0:0.18">
-                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                                    </DoubleAnimation>
-                                                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.90" To="1" Duration="0:0:0.18">
-                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                                    </DoubleAnimation>
-                                                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.90" To="1" Duration="0:0:0.18">
-                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                                    </DoubleAnimation>
-                                                                                                </Storyboard>
-                                                                                            </BeginStoryboard>
-                                                                                        </DataTrigger.EnterActions>
                                                                                     </DataTrigger>
                                                                                 </Style.Triggers>
                                                                             </Style>
@@ -742,86 +682,26 @@
                                                        Margin="4,0,12,0" VerticalAlignment="Center" />
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                                 <Border Margin="0,0,10,0" CornerRadius="10" Padding="7,2" BorderThickness="1"
-                                                        VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" SnapsToDevicePixels="True"
+                                                        VerticalAlignment="Center" SnapsToDevicePixels="True"
                                                         ToolTip="{Binding CustomPingDetail}"
+                                                        ctrl:Motion.PingBadgeState="{Binding CustomPingLevel}"
                                                         Visibility="{Binding HasCustomPingBadge, Converter={StaticResource BoolVis}}">
-                                                    <Border.RenderTransform>
-                                                        <ScaleTransform ScaleX="1" ScaleY="1" />
-                                                    </Border.RenderTransform>
                                                     <Border.Style>
                                                         <Style TargetType="Border">
                                                             <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
                                                             <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding CustomPingLevel}" Value="testing">
-                                                                    <DataTrigger.EnterActions>
-                                                                        <BeginStoryboard x:Name="CustomPingPulse">
-                                                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                                                 From="1.0" To="0.45" Duration="0:0:0.65" />
-                                                                            </Storyboard>
-                                                                        </BeginStoryboard>
-                                                                    </DataTrigger.EnterActions>
-                                                                    <DataTrigger.ExitActions>
-                                                                        <StopStoryboard BeginStoryboardName="CustomPingPulse" />
-                                                                    </DataTrigger.ExitActions>
-                                                                </DataTrigger>
                                                                 <DataTrigger Binding="{Binding CustomPingLevel}" Value="good">
                                                                     <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
                                                                     <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
-                                                                    <DataTrigger.EnterActions>
-                                                                        <BeginStoryboard>
-                                                                            <Storyboard>
-                                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.3" To="1" Duration="0:0:0.18">
-                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                </DoubleAnimation>
-                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.90" To="1" Duration="0:0:0.18">
-                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                </DoubleAnimation>
-                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.90" To="1" Duration="0:0:0.18">
-                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                </DoubleAnimation>
-                                                                            </Storyboard>
-                                                                        </BeginStoryboard>
-                                                                    </DataTrigger.EnterActions>
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding CustomPingLevel}" Value="warn">
                                                                     <Setter Property="Background" Value="{DynamicResource WarnSoft}" />
                                                                     <Setter Property="BorderBrush" Value="{DynamicResource WarnBorder}" />
-                                                                    <DataTrigger.EnterActions>
-                                                                        <BeginStoryboard>
-                                                                            <Storyboard>
-                                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.3" To="1" Duration="0:0:0.18">
-                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                </DoubleAnimation>
-                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.90" To="1" Duration="0:0:0.18">
-                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                </DoubleAnimation>
-                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.90" To="1" Duration="0:0:0.18">
-                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                </DoubleAnimation>
-                                                                            </Storyboard>
-                                                                        </BeginStoryboard>
-                                                                    </DataTrigger.EnterActions>
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding CustomPingLevel}" Value="bad">
                                                                     <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
                                                                     <Setter Property="BorderBrush" Value="{DynamicResource DangerBorder}" />
-                                                                    <DataTrigger.EnterActions>
-                                                                        <BeginStoryboard>
-                                                                            <Storyboard>
-                                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.3" To="1" Duration="0:0:0.18">
-                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                </DoubleAnimation>
-                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.90" To="1" Duration="0:0:0.18">
-                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                </DoubleAnimation>
-                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.90" To="1" Duration="0:0:0.18">
-                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                                                                </DoubleAnimation>
-                                                                            </Storyboard>
-                                                                        </BeginStoryboard>
-                                                                    </DataTrigger.EnterActions>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>

@@ -6,6 +6,8 @@ using System.Net.Sockets;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Windows.Media;
 using System.Xml.Linq;
 using HarnessProxy.Controls;
 using HarnessProxy.Core;
@@ -818,6 +820,60 @@ await Test("DomainServiceViewModel PickProbeHost and Ping state transitions work
     Assert(!svc.HasPingBadge && svc.PingState == ServicePingState.None && svc.PingLevel == "none", "ClearPing failed");
     return Task.CompletedTask;
 });
+
+await Test("Motion.PingBadgeState safely handles frozen ScaleTransform and ItemsControl DataTemplate rebuild after Ping", () => RunOnStaAsync(() =>
+{
+    var frozenTransform = new ScaleTransform(1, 1);
+    frozenTransform.Freeze();
+    var badge = new Border { RenderTransform = frozenTransform };
+    Motion.SetPingBadgeState(badge, "good");
+    Assert(badge.RenderTransform is ScaleTransform mutable && !mutable.IsFrozen, "Frozen ScaleTransform should be replaced by mutable instance");
+
+    var icXaml = """
+        <ItemsControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:ctrl="clr-namespace:HarnessProxy.Controls;assembly=HarnessProxy">
+            <ItemsControl.Template>
+                <ControlTemplate TargetType="ItemsControl">
+                    <ItemsPresenter />
+                </ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Padding="8" Height="42">
+                        <Border ctrl:Motion.PingBadgeState="{Binding PingLevel}" CornerRadius="10" Padding="6,2">
+                            <TextBlock Text="{Binding PingText}" />
+                        </Border>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        """;
+
+    var services = DomainCatalog.Services.Select(svcDef =>
+    {
+        var groups = svcDef.Groups.Select(g => new DomainGroupViewModel(null!, g, g.DefaultEnabled)).ToList();
+        return new DomainServiceViewModel(null!, svcDef, groups);
+    }).ToList();
+
+    services[0].SetPingSuccess("oauth2.googleapis.com", 120, "OK");
+    services[1].SetPingSuccess("api.openai.com", 480, "OK");
+    services[2].SetPingTesting("github.com");
+
+    var ic = (ItemsControl)XamlReader.Parse(icXaml);
+    ic.ItemsSource = services;
+    ic.Measure(new Size(600, 800));
+    ic.Arrange(new Rect(0, 0, 600, 800));
+    ic.UpdateLayout();
+    Assert(ic.DesiredSize.Height > 0, $"Expected non-zero ItemsControl height after Ping, got {ic.DesiredSize.Height}");
+
+    // 模拟点完 Ping 后切换服务分类重建模板项
+    ic.ItemsSource = services.Where(s => s.CategoryId == "ai").ToList();
+    ic.Measure(new Size(600, 800));
+    ic.Arrange(new Rect(0, 0, 600, 800));
+    ic.UpdateLayout();
+    Assert(ic.DesiredSize.Height > 0, $"Expected non-zero ItemsControl height after category switch, got {ic.DesiredSize.Height}");
+}));
 
 Console.WriteLine($"\nResult: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

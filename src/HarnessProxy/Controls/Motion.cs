@@ -67,15 +67,15 @@ public static class Motion
         if (state.Transform is not null)
             return state.Transform;
 
-        if (fe.RenderTransform is RotateTransform rt)
+        if (fe.RenderTransform is RotateTransform rt && !rt.IsFrozen)
         {
             state.Transform = rt;
             return rt;
         }
 
-        if (fe.RenderTransform is TransformGroup group)
+        if (fe.RenderTransform is TransformGroup group && !group.IsFrozen)
         {
-            var existing = group.Children.OfType<RotateTransform>().FirstOrDefault();
+            var existing = group.Children.OfType<RotateTransform>().FirstOrDefault(t => !t.IsFrozen);
             if (existing is not null)
             {
                 state.Transform = existing;
@@ -246,9 +246,9 @@ public static class Motion
 
         thumb.Visibility = Visibility.Visible;
 
-        if (state.Translate is null)
+        if (state.Translate is null || state.Translate.IsFrozen)
         {
-            if (thumb.RenderTransform is TranslateTransform existingTt)
+            if (thumb.RenderTransform is TranslateTransform existingTt && !existingTt.IsFrozen)
                 state.Translate = existingTt;
             else
             {
@@ -328,6 +328,204 @@ public static class Motion
                 return nested;
         }
         return null;
+    }
+
+    #endregion
+
+    #region PingBadgeState
+
+    public static readonly DependencyProperty PingBadgeStateProperty =
+        DependencyProperty.RegisterAttached(
+            "PingBadgeState",
+            typeof(string),
+            typeof(Motion),
+            new PropertyMetadata("none", OnPingBadgeStateChanged));
+
+    private static readonly DependencyProperty PingBadgeBehaviorStateProperty =
+        DependencyProperty.RegisterAttached(
+            "PingBadgeBehaviorState",
+            typeof(PingBadgeBehaviorState),
+            typeof(Motion),
+            new PropertyMetadata(null));
+
+    public static string GetPingBadgeState(DependencyObject obj) => (string)obj.GetValue(PingBadgeStateProperty);
+    public static void SetPingBadgeState(DependencyObject obj, string value) => obj.SetValue(PingBadgeStateProperty, value);
+
+    private sealed class PingBadgeBehaviorState
+    {
+        public bool Hooked;
+        public bool HasLoaded;
+        public bool SuppressForContextSwitch;
+        public object? LastDataContext;
+        public int AnimSeq;
+        public ScaleTransform? Scale;
+    }
+
+    private static PingBadgeBehaviorState GetOrCreatePingBadgeState(FrameworkElement fe)
+    {
+        if (fe.GetValue(PingBadgeBehaviorStateProperty) is PingBadgeBehaviorState existing)
+            return existing;
+
+        var state = new PingBadgeBehaviorState();
+        fe.SetValue(PingBadgeBehaviorStateProperty, state);
+        return state;
+    }
+
+    private static ScaleTransform EnsureScaleTransform(FrameworkElement fe, PingBadgeBehaviorState state)
+    {
+        fe.RenderTransformOrigin = new Point(0.5, 0.5);
+
+        if (state.Scale is not null && !state.Scale.IsFrozen)
+            return state.Scale;
+
+        if (fe.RenderTransform is ScaleTransform st && !st.IsFrozen)
+        {
+            state.Scale = st;
+            return st;
+        }
+
+        if (fe.RenderTransform is TransformGroup group && !group.IsFrozen)
+        {
+            var existing = group.Children.OfType<ScaleTransform>().FirstOrDefault(t => !t.IsFrozen);
+            if (existing is not null)
+            {
+                state.Scale = existing;
+                return existing;
+            }
+            st = new ScaleTransform(1, 1);
+            group.Children.Add(st);
+            state.Scale = st;
+            return st;
+        }
+
+        st = new ScaleTransform(1, 1);
+        fe.RenderTransform = st;
+        state.Scale = st;
+        return st;
+    }
+
+    private static void HookPingBadgeLifecycle(FrameworkElement fe, PingBadgeBehaviorState state)
+    {
+        if (state.Hooked) return;
+        state.Hooked = true;
+
+        fe.Loaded += (_, _) =>
+        {
+            state.HasLoaded = true;
+            state.LastDataContext = fe.DataContext;
+            ApplyPingBadgeState(fe, state, GetPingBadgeState(fe), allowPop: false);
+        };
+
+        fe.Unloaded += (_, _) =>
+        {
+            state.HasLoaded = false;
+            state.AnimSeq++;
+            ClearPingBadgeAnimations(fe, state);
+        };
+
+        fe.DataContextChanged += (_, e) =>
+        {
+            if (!ReferenceEquals(e.OldValue, e.NewValue))
+            {
+                state.SuppressForContextSwitch = true;
+                state.LastDataContext = e.NewValue;
+                ApplyPingBadgeState(fe, state, GetPingBadgeState(fe), allowPop: false);
+                fe.Dispatcher.BeginInvoke(() =>
+                {
+                    state.SuppressForContextSwitch = false;
+                    state.LastDataContext = fe.DataContext;
+                }, DispatcherPriority.DataBind);
+            }
+        };
+    }
+
+    private static void ClearPingBadgeAnimations(FrameworkElement fe, PingBadgeBehaviorState state)
+    {
+        fe.BeginAnimation(UIElement.OpacityProperty, null);
+        var st = EnsureScaleTransform(fe, state);
+        st.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        st.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        st.ScaleX = 1.0;
+        st.ScaleY = 1.0;
+        fe.Opacity = 1.0;
+    }
+
+    private static void OnPingBadgeStateChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not FrameworkElement fe) return;
+        var state = GetOrCreatePingBadgeState(fe);
+        HookPingBadgeLifecycle(fe, state);
+
+        string level = e.NewValue as string ?? "none";
+        bool allowPop = fe.IsLoaded &&
+                        state.HasLoaded &&
+                        !state.SuppressForContextSwitch &&
+                        ReferenceEquals(fe.DataContext, state.LastDataContext);
+
+        ApplyPingBadgeState(fe, state, level, allowPop);
+    }
+
+    private static void ApplyPingBadgeState(FrameworkElement fe, PingBadgeBehaviorState state, string? level, bool allowPop)
+    {
+        int seq = ++state.AnimSeq;
+        ClearPingBadgeAnimations(fe, state);
+
+        if (string.Equals(level, "testing", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!fe.IsLoaded || !state.HasLoaded)
+                return;
+
+            var pulseAnim = new DoubleAnimation(1.0, 0.45, TimeSpan.FromMilliseconds(650))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever
+            };
+            fe.BeginAnimation(UIElement.OpacityProperty, pulseAnim);
+            return;
+        }
+
+        bool isResult = string.Equals(level, "good", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(level, "warn", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(level, "bad", StringComparison.OrdinalIgnoreCase);
+
+        if (!isResult || !allowPop)
+            return;
+
+        var st = EnsureScaleTransform(fe, state);
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var duration = TimeSpan.FromMilliseconds(180);
+
+        fe.Opacity = 0.3;
+        st.ScaleX = 0.90;
+        st.ScaleY = 0.90;
+
+        var opacityAnim = new DoubleAnimation(0.3, 1.0, duration) { EasingFunction = ease };
+        opacityAnim.Completed += (_, _) =>
+        {
+            if (state.AnimSeq != seq) return;
+            fe.BeginAnimation(UIElement.OpacityProperty, null);
+            fe.Opacity = 1.0;
+        };
+
+        var scaleXAnim = new DoubleAnimation(0.90, 1.0, duration) { EasingFunction = ease };
+        scaleXAnim.Completed += (_, _) =>
+        {
+            if (state.AnimSeq != seq) return;
+            st.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            st.ScaleX = 1.0;
+        };
+
+        var scaleYAnim = new DoubleAnimation(0.90, 1.0, duration) { EasingFunction = ease };
+        scaleYAnim.Completed += (_, _) =>
+        {
+            if (state.AnimSeq != seq) return;
+            st.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            st.ScaleY = 1.0;
+        };
+
+        fe.BeginAnimation(UIElement.OpacityProperty, opacityAnim);
+        st.BeginAnimation(ScaleTransform.ScaleXProperty, scaleXAnim);
+        st.BeginAnimation(ScaleTransform.ScaleYProperty, scaleYAnim);
     }
 
     #endregion
