@@ -25,6 +25,13 @@ public static class ThemeManager
     private const int WmEnterSizeMove = 0x0231;
     private const int WmExitSizeMove = 0x0232;
 
+    private const int GwlStyle = -16;
+    private const int WsSysMenu = 0x00080000;
+    private const uint SwpFrameChangedAndNoMoveSizeZOrderActivate = 0x0037;
+
+    private const int WtaNonClient = 1;
+    private const uint WtncaNoDrawAll = 0x0000000F; // NODRAWCAPTION | NODRAWICON | NOSYSMENU | NOMIRRORHELP
+
     private static bool _currentIsDark = true;
 
     public static bool IsWin11BackdropSupported =>
@@ -80,14 +87,15 @@ public static class ThemeManager
                 {
                     // Win10 下拖动窗口时临时切到轻量 BlurBehind，避免 Acrylic 拖动掉帧
                     if (msg == WmEnterSizeMove)
-                        SetWin10Accent(h, AccentEnableBlurBehind, 0x01FFFFFF);
+                        SetWin10Accent(h, AccentEnableBlurBehind, 0x88F4F6FA);
                     else if (msg == WmExitSizeMove)
-                        SetWin10Accent(h, AccentEnableAcrylicBlurBehind, 0x18F4F6FA);
+                        SetWin10Accent(h, AccentEnableAcrylicBlurBehind, 0x96F4F6FA);
                 }
                 return IntPtr.Zero;
             });
         }
 
+        SuppressNativeCaptionButtons(hwnd);
         ApplyWindowBackdrop(window, _currentIsDark);
     }
 
@@ -103,6 +111,9 @@ public static class ThemeManager
 
             var hwnd = new WindowInteropHelper(window).Handle;
             if (hwnd == IntPtr.Zero) return;
+
+            SuppressNativeCaptionButtons(hwnd);
+            window.Dispatcher.BeginInvoke(() => SuppressNativeCaptionButtons(hwnd));
 
             if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target)
                 target.BackgroundColor = isDark ? Colors.Black : Colors.Transparent;
@@ -135,12 +146,36 @@ public static class ThemeManager
                 if (isDark)
                     SetWin10Accent(hwnd, AccentDisabled, 0);
                 else
-                    SetWin10Accent(hwnd, AccentEnableAcrylicBlurBehind, 0x18F4F6FA);
+                    SetWin10Accent(hwnd, AccentEnableAcrylicBlurBehind, 0x96F4F6FA);
             }
         }
         catch
         {
             // 降级为纯色半透明层，不影响正常使用
+        }
+    }
+
+    private static void SuppressNativeCaptionButtons(IntPtr hwnd)
+    {
+        try
+        {
+            var opts = new WtaOptions
+            {
+                Flags = WtncaNoDrawAll,
+                Mask = WtncaNoDrawAll,
+            };
+            SetWindowThemeAttribute(hwnd, WtaNonClient, ref opts, (uint)Marshal.SizeOf<WtaOptions>());
+
+            int style = GetWindowLong(hwnd, GwlStyle);
+            if ((style & WsSysMenu) != 0)
+            {
+                SetWindowLong(hwnd, GwlStyle, style & ~WsSysMenu);
+                SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SwpFrameChangedAndNoMoveSizeZOrderActivate);
+            }
+        }
+        catch
+        {
+            // 忽略非关键系统 API 异常
         }
     }
 
@@ -195,6 +230,13 @@ public static class ThemeManager
         public int SizeOfData;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WtaOptions
+    {
+        public uint Flags;
+        public uint Mask;
+    }
+
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
@@ -203,4 +245,16 @@ public static class ThemeManager
 
     [DllImport("user32.dll")]
     private static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
+
+    [DllImport("uxtheme.dll")]
+    private static extern int SetWindowThemeAttribute(IntPtr hwnd, int attribute, ref WtaOptions options, uint size);
+
+    [DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
 }

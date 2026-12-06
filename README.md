@@ -1,11 +1,12 @@
-# HarnessProxy — Antigravity 网络加速器
+# HarnessProxy — Antigravity / Codex / GitHub 网络加速器
 
-类 Steam++（Watt Toolkit）风格的 Windows 桌面工具，让 Antigravity 的登录、Token 刷新与模型/Agent 请求通过本地 **SOCKS5 / HTTP** 代理转发。
+类 Steam++（Watt Toolkit）风格的 Windows 桌面工具，让 Antigravity、Codex (OpenAI) 与 GitHub 的登录、API / Agent 请求及资源下载通过本地 **SOCKS5 / HTTP** 代理转发。
 
 ## 功能特点
 
 - **纯 SNI 透明转发，无需安装根证书**：监听本机 `443`（可选 `80`）端口，仅读取 TLS 握手中的明文 SNI，通过上游 SOCKS5（`ATYP=3` 远程域名解析）或 HTTP `CONNECT` 原样转发加密流量，不解密 HTTPS，兼容 HTTP/2、gRPC、证书校验。
-- **类 Steam++ 卡片界面（支持深色/浅色主题与亚克力毛玻璃效果）**：左侧导航栏 + 顶部一键加速卡片 + 实时速率/连接/流量统计 + 分组开关（账号登录与 Token 刷新、Agent/模型服务、Google Cloud 扩展、自动更新与静态资源、自定义域名）+ 系统托盘常驻。
+- **类 Steam++ 分类与三级树状加速结构（支持深色/浅色主题与亚克力毛玻璃效果）**：支持「全部服务 / AI 编程 / 代码平台 / 规则库」顶部分类筛选，以及「一级平台服务（Antigravity、Codex、GitHub 及用户自定义服务）→ 二级功能子项（登录认证、模型服务、网页/API、Raw/Release、Copilot 等）→ 三级域名列表」多级联动开关、推荐默认 / 全选与自定义域名，并支持系统托盘常驻。
+- **v2fly GeoSite 规则库搜索与自定义添加**：内置精选离线规则库与中英文别名搜索（支持服务名、中文别名与域名反查），可一键拉取更新完整 `v2fly/domain-list-community` (`dlc.dat` / `geosite.dat`) 或导入本地规则文件，将任意网站或软件一键加入加速列表。
 - **本地代理自动检测与连通测试**：一键扫描 Clash / Mihomo / Clash Verge / v2rayN / sing-box / NekoRay 等常见本地代理端口，支持用户名/密码认证，并可直接测试通过代理连接 `oauth2.googleapis.com` 的延迟。
 - **启动器模式（补充方案）**：无需改 hosts，可一键以普通用户权限重启 Antigravity 并注入 `--proxy-server` 与 `HTTPS_PROXY / HTTP_PROXY / ALL_PROXY` 环境变量。
 - **安全的 hosts 管理**：只修改带 `HarnessProxy` 标记的区块，首次修改自动备份；停止加速、退出程序或异常退出后再次启动时自动清理还原。内置转发回环检测与端口占用进程诊断。

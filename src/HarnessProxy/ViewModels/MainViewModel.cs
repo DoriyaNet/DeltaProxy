@@ -27,6 +27,7 @@ public sealed class DomainGroupViewModel : ObservableObject
         SoftBrush.Freeze();
     }
 
+    public DomainServiceViewModel? Service { get; internal set; }
     public DomainGroupDefinition Definition { get; }
     public string Id => Definition.Id;
     public string Name => Definition.Name;
@@ -36,17 +37,146 @@ public sealed class DomainGroupViewModel : ObservableObject
     public SolidColorBrush SoftBrush { get; }
     public IReadOnlyList<string> Hosts => Definition.Hosts;
     public string CountText => $"{Hosts.Count} 个域名";
+    public IReadOnlyList<string> PreviewHosts =>
+        Hosts.Count <= GeoSiteCatalog.MaxPreviewHosts
+            ? Hosts
+            : Hosts.Take(GeoSiteCatalog.MaxPreviewHosts).ToList();
+    public bool HasMoreHosts => Hosts.Count > GeoSiteCatalog.MaxPreviewHosts;
+    public string MoreHostsText => $"+ 其余 {Hosts.Count - GeoSiteCatalog.MaxPreviewHosts} 个域名";
+
+    internal void SetEnabledSilent(bool value) => Set(ref _isEnabled, value, nameof(IsEnabled));
 
     public bool IsEnabled
     {
         get => _isEnabled;
-        set { if (Set(ref _isEnabled, value)) _owner.OnGroupsChanged(); }
+        set
+        {
+            if (Set(ref _isEnabled, value))
+            {
+                Service?.OnChildGroupToggled();
+                _owner.OnGroupsChanged();
+            }
+        }
     }
 
     public bool IsExpanded
     {
         get => _isExpanded;
         set => Set(ref _isExpanded, value);
+    }
+}
+
+public sealed class DomainServiceViewModel : ObservableObject
+{
+    private readonly MainViewModel _owner;
+    private bool _isExpanded;
+    private HashSet<string> _lastEnabledGroupIds;
+
+    public DomainServiceViewModel(
+        MainViewModel owner,
+        DomainServiceDefinition def,
+        IEnumerable<DomainGroupViewModel> groups,
+        bool isRemovable = false,
+        string? sourceTag = null)
+    {
+        _owner = owner;
+        Definition = def;
+        IsRemovable = isRemovable;
+        SourceTag = sourceTag;
+        _isExpanded = def.DefaultExpanded;
+        Brush = (SolidColorBrush)new BrushConverter().ConvertFromString(def.Color)!;
+        Brush.Freeze();
+        SoftBrush = new SolidColorBrush(Color.FromArgb(0x26, Brush.Color.R, Brush.Color.G, Brush.Color.B));
+        SoftBrush.Freeze();
+        Groups = new ObservableCollection<DomainGroupViewModel>(groups);
+        _lastEnabledGroupIds = Groups.Where(g => g.IsEnabled).Select(g => g.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    public DomainServiceDefinition Definition { get; }
+    public bool IsRemovable { get; }
+    public string? SourceTag { get; }
+    public string Id => Definition.Id;
+    public string CategoryId => Definition.CategoryId;
+    public string Name => Definition.Name;
+    public string Badge => Definition.Badge;
+    public string Description => Definition.Description;
+    public string Glyph => Definition.Glyph;
+    public SolidColorBrush Brush { get; }
+    public SolidColorBrush SoftBrush { get; }
+    public ObservableCollection<DomainGroupViewModel> Groups { get; }
+
+    public int EnabledGroupCount => Groups.Count(g => g.IsEnabled);
+    public int TotalGroupCount => Groups.Count;
+    public int EnabledHostCount => Groups.Where(g => g.IsEnabled).SelectMany(g => g.Hosts).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+    public int TotalHostCount => Groups.SelectMany(g => g.Hosts).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+
+    public string StatusText => IsEnabled
+        ? $"已启用 {EnabledGroupCount}/{TotalGroupCount} 项 · {EnabledHostCount} 个域名"
+        : $"未启用 · 共 {TotalGroupCount} 项 / {TotalHostCount} 个域名";
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set => Set(ref _isExpanded, value);
+    }
+
+    public bool IsEnabled
+    {
+        get => Groups.Any(g => g.IsEnabled);
+        set
+        {
+            if (value == IsEnabled) return;
+            if (!value)
+            {
+                _lastEnabledGroupIds = Groups.Where(g => g.IsEnabled).Select(g => g.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var g in Groups) g.SetEnabledSilent(false);
+            }
+            else
+            {
+                var targetIds = _lastEnabledGroupIds.Count > 0
+                    ? _lastEnabledGroupIds
+                    : Groups.Where(g => g.Definition.DefaultEnabled).Select(g => g.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                if (targetIds.Count == 0)
+                    targetIds = Groups.Select(g => g.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var g in Groups) g.SetEnabledSilent(targetIds.Contains(g.Id));
+            }
+            NotifyStateChanged();
+            _owner.OnGroupsChanged();
+        }
+    }
+
+    internal void OnChildGroupToggled()
+    {
+        if (Groups.Any(g => g.IsEnabled))
+            _lastEnabledGroupIds = Groups.Where(g => g.IsEnabled).Select(g => g.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        NotifyStateChanged();
+    }
+
+    public void SelectAllGroups()
+    {
+        foreach (var g in Groups) g.SetEnabledSilent(true);
+        _lastEnabledGroupIds = Groups.Select(g => g.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        NotifyStateChanged();
+        _owner.OnGroupsChanged();
+    }
+
+    public void ResetDefaultGroups()
+    {
+        foreach (var g in Groups) g.SetEnabledSilent(g.Definition.DefaultEnabled);
+        if (Groups.Any(g => g.IsEnabled))
+            _lastEnabledGroupIds = Groups.Where(g => g.IsEnabled).Select(g => g.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        else
+            _lastEnabledGroupIds.Clear();
+        NotifyStateChanged();
+        _owner.OnGroupsChanged();
+    }
+
+    private void NotifyStateChanged()
+    {
+        OnPropertyChanged(nameof(IsEnabled));
+        OnPropertyChanged(nameof(EnabledGroupCount));
+        OnPropertyChanged(nameof(EnabledHostCount));
+        OnPropertyChanged(nameof(StatusText));
     }
 }
 
@@ -65,10 +195,52 @@ public sealed class HostStatViewModel : ObservableObject
     public bool HasError => !string.IsNullOrEmpty(_error);
 }
 
+public sealed class CatalogSearchItemViewModel : ObservableObject
+{
+    private bool _isAdded;
+    private bool _isExpanded;
+
+    public CatalogSearchItemViewModel(GeoSiteSearchMatch match, bool isAdded)
+    {
+        Match = match;
+        _isAdded = isAdded;
+    }
+
+    public GeoSiteSearchMatch Match { get; }
+    public GeoSiteEntry Entry => Match.Entry;
+    public string Tag => Entry.Tag;
+    public string DisplayName => Match.DisplayName;
+    public string Badge => Match.Badge;
+    public string SourceLabel => Match.SourceLabel;
+    public string Description => Match.Description;
+    public int TotalUsableHosts => Match.TotalUsableHosts;
+    public bool IsLargeList => TotalUsableHosts > 1000;
+    public string HostSummaryText => Match.CnHostCount > 0
+        ? $"{Match.TotalUsableHosts} 个域名（含 {Match.CnHostCount} 个 @cn）"
+        : $"{Match.TotalUsableHosts} 个域名";
+    public string SampleHostsText => string.Join(" · ", Match.SampleHosts);
+    public IReadOnlyList<string> PreviewHosts => Match.PreviewHosts;
+    public bool HasMorePreviewHosts => Match.TotalUsableHosts > Match.PreviewHosts.Count;
+    public string MorePreviewText => $"+ 其余 {Match.TotalUsableHosts - Match.PreviewHosts.Count} 个域名";
+
+    public bool IsAdded
+    {
+        get => _isAdded;
+        set => Set(ref _isAdded, value);
+    }
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set => Set(ref _isExpanded, value);
+    }
+}
+
 public sealed class MainViewModel : ObservableObject
 {
     private readonly AppConfig _config;
     private readonly ForwardServer _server = new();
+    private readonly GeoSiteCatalog _geoSiteCatalog = new();
     private readonly DispatcherTimer _timer;
     private long _lastUp, _lastDown;
     private bool _loading = true;
@@ -77,10 +249,14 @@ public sealed class MainViewModel : ObservableObject
     {
         _config = AppConfig.Load();
 
-        foreach (var def in DomainCatalog.Groups)
+        foreach (var svcDef in DomainCatalog.Services)
+            AddServiceDefinition(svcDef, isRemovable: false, sourceTag: null);
+
+        foreach (var userSvc in _config.UserServices)
         {
-            var enabled = _config.Groups.TryGetValue(def.Id, out var e) ? e : def.DefaultEnabled;
-            Groups.Add(new DomainGroupViewModel(this, def, enabled));
+            if (Services.Any(s => string.Equals(s.Id, userSvc.Id, StringComparison.OrdinalIgnoreCase)))
+                continue;
+            AddServiceDefinition(userSvc.ToDefinition(), isRemovable: true, sourceTag: userSvc.SourceTag);
         }
 
         _customEnabled = _config.CustomEnabled;
@@ -118,7 +294,26 @@ public sealed class MainViewModel : ObservableObject
         RestartAntigravityCommand = RelayCommand.Async(RestartAntigravityAsync);
         ResetStatsCommand = new RelayCommand(() => { _server.ResetStats(); _lastUp = _lastDown = 0; HostStats.Clear(); });
         ToggleGroupExpandCommand = new RelayCommand(p => { if (p is DomainGroupViewModel g) g.IsExpanded = !g.IsExpanded; });
+        ToggleServiceExpandCommand = new RelayCommand(p => { if (p is DomainServiceViewModel s) s.IsExpanded = !s.IsExpanded; });
+        SelectAllServiceGroupsCommand = new RelayCommand(p => { if (p is DomainServiceViewModel s) s.SelectAllGroups(); });
+        ResetServiceGroupsCommand = new RelayCommand(p => { if (p is DomainServiceViewModel s) s.ResetDefaultGroups(); });
+        ExpandAllServicesCommand = new RelayCommand(() => { foreach (var s in FilteredServices) s.IsExpanded = true; });
+        CollapseAllServicesCommand = new RelayCommand(() => { foreach (var s in FilteredServices) s.IsExpanded = false; });
         ToggleThemeCommand = new RelayCommand(() => Theme = IsDarkTheme ? "light" : "dark");
+
+        UpdateGeoSiteCommand = RelayCommand.Async(UpdateGeoSiteAsync);
+        ImportGeoSiteFileCommand = RelayCommand.Async(ImportGeoSiteFileAsync);
+        AddCatalogEntryCommand = new RelayCommand(p => { if (p is CatalogSearchItemViewModel item) AddCatalogEntry(item); });
+        RemoveCatalogEntryCommand = new RelayCommand(p => { if (p is CatalogSearchItemViewModel item) RemoveCatalogEntry(item); });
+        AddQuickDomainServiceCommand = new RelayCommand(AddQuickDomainService);
+        RemoveServiceCommand = new RelayCommand(p => { if (p is DomainServiceViewModel svc) RemoveService(svc); });
+        ToggleCatalogItemExpandCommand = new RelayCommand(p => { if (p is CatalogSearchItemViewModel item) item.IsExpanded = !item.IsExpanded; });
+        ApplyQuickTagCommand = new RelayCommand(p => { if (p is string tag) SearchQuery = tag; });
+        ClearSearchCommand = new RelayCommand(() => SearchQuery = "");
+
+        _geoSiteCatalog.LoadFromCacheOrBuiltIn();
+        UpdateCatalogStatus();
+        RefreshCatalogSearch();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => RefreshStats();
@@ -163,7 +358,66 @@ public sealed class MainViewModel : ObservableObject
     private string _summaryText = "";
     public string SummaryText { get => _summaryText; private set => Set(ref _summaryText, value); }
 
+    private string _selectedCategory = "all";
+    public string SelectedCategory
+    {
+        get => _selectedCategory;
+        set
+        {
+            if (Set(ref _selectedCategory, value))
+                OnPropertyChanged(nameof(FilteredServices));
+        }
+    }
+
+    public ObservableCollection<DomainServiceViewModel> Services { get; } = new();
+    public IEnumerable<DomainServiceViewModel> FilteredServices =>
+        string.Equals(_selectedCategory, "all", StringComparison.OrdinalIgnoreCase)
+            ? Services
+            : Services.Where(s => string.Equals(s.CategoryId, _selectedCategory, StringComparison.OrdinalIgnoreCase));
+
     public ObservableCollection<DomainGroupViewModel> Groups { get; } = new();
+
+    // ===================== 规则库（GeoSite） =====================
+    private string _catalogStatusText = "";
+    private string _catalogDetailText = "";
+    private bool _isUpdatingCatalog;
+    private bool _isCatalogError;
+    private string _searchQuery = "";
+    private string _searchStatsText = "";
+    private bool _canQuickAddDomain;
+    private string _quickAddDomainHost = "";
+    private string _quickAddDomainText = "";
+
+    public string CatalogStatusText { get => _catalogStatusText; private set => Set(ref _catalogStatusText, value); }
+    public string CatalogDetailText { get => _catalogDetailText; private set => Set(ref _catalogDetailText, value); }
+    public bool IsUpdatingCatalog
+    {
+        get => _isUpdatingCatalog;
+        private set
+        {
+            if (Set(ref _isUpdatingCatalog, value))
+                OnPropertyChanged(nameof(UpdateCatalogButtonText));
+        }
+    }
+    public string UpdateCatalogButtonText => IsUpdatingCatalog ? "更新中…" : "更新 v2fly 规则库";
+    public bool IsCatalogError { get => _isCatalogError; private set => Set(ref _isCatalogError, value); }
+
+    public string SearchQuery
+    {
+        get => _searchQuery;
+        set
+        {
+            if (Set(ref _searchQuery, value))
+                RefreshCatalogSearch();
+        }
+    }
+
+    public ObservableCollection<CatalogSearchItemViewModel> SearchResults { get; } = new();
+    public string SearchStatsText { get => _searchStatsText; private set => Set(ref _searchStatsText, value); }
+    public IReadOnlyList<string> QuickSearchTags => GeoSiteCatalog.DefaultQuickTags;
+    public bool CanQuickAddDomain { get => _canQuickAddDomain; private set => Set(ref _canQuickAddDomain, value); }
+    public string QuickAddDomainHost { get => _quickAddDomainHost; private set => Set(ref _quickAddDomainHost, value); }
+    public string QuickAddDomainText { get => _quickAddDomainText; private set => Set(ref _quickAddDomainText, value); }
 
     // ===================== 统计 =====================
     private string _upSpeed = "0 B/s", _downSpeed = "0 B/s", _totalTraffic = "0 B";
@@ -265,7 +519,21 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand RestartAntigravityCommand { get; }
     public RelayCommand ResetStatsCommand { get; }
     public RelayCommand ToggleGroupExpandCommand { get; }
+    public RelayCommand ToggleServiceExpandCommand { get; }
+    public RelayCommand SelectAllServiceGroupsCommand { get; }
+    public RelayCommand ResetServiceGroupsCommand { get; }
+    public RelayCommand ExpandAllServicesCommand { get; }
+    public RelayCommand CollapseAllServicesCommand { get; }
     public RelayCommand ToggleThemeCommand { get; }
+    public RelayCommand UpdateGeoSiteCommand { get; }
+    public RelayCommand ImportGeoSiteFileCommand { get; }
+    public RelayCommand AddCatalogEntryCommand { get; }
+    public RelayCommand RemoveCatalogEntryCommand { get; }
+    public RelayCommand AddQuickDomainServiceCommand { get; }
+    public RelayCommand RemoveServiceCommand { get; }
+    public RelayCommand ToggleCatalogItemExpandCommand { get; }
+    public RelayCommand ApplyQuickTagCommand { get; }
+    public RelayCommand ClearSearchCommand { get; }
 
     // ===================== 逻辑 =====================
 
@@ -385,7 +653,7 @@ public sealed class MainViewModel : ObservableObject
     private void UpdateSummary()
     {
         var count = CollectHosts().Count;
-        SummaryText = $"已选择 {Groups.Count(g => g.IsEnabled)} 个分组 · 共 {count} 个域名";
+        SummaryText = $"已启用 {Services.Count(s => s.IsEnabled)}/{Services.Count} 个服务（{Groups.Count(g => g.IsEnabled)} 个子项） · 共 {count} 个域名";
     }
 
     public async Task ToggleAsync()
@@ -456,7 +724,7 @@ public sealed class MainViewModel : ObservableObject
         IsStatusError = false;
         IsAccelerating = true;
         StatusText = "加速中";
-        StatusDetail = $"已接管 {hosts.Count} 个域名 → {proxy.Display}，若 Antigravity 已在运行建议重启以生效";
+        StatusDetail = $"已接管 {hosts.Count} 个域名 → {proxy.Display}，若目标客户端已在运行建议重启以生效";
         Log.Success($"加速已开启：{hosts.Count} 个域名 → {proxy.Display}");
     }
 
@@ -671,5 +939,233 @@ public sealed class MainViewModel : ObservableObject
         {
             Log.Error(ex.Message);
         }
+    }
+
+    // ===================== 规则库与动态服务管理 =====================
+
+    private void AddServiceDefinition(DomainServiceDefinition svcDef, bool isRemovable, string? sourceTag)
+    {
+        var childVms = new List<DomainGroupViewModel>(svcDef.Groups.Count);
+        foreach (var def in svcDef.Groups)
+        {
+            var enabled = _config.Groups.TryGetValue(def.Id, out var e) ? e : def.DefaultEnabled;
+            var gvm = new DomainGroupViewModel(this, def, enabled);
+            Groups.Add(gvm);
+            childVms.Add(gvm);
+        }
+        var svm = new DomainServiceViewModel(this, svcDef, childVms, isRemovable, sourceTag);
+        foreach (var gvm in childVms) gvm.Service = svm;
+        Services.Add(svm);
+    }
+
+    private bool IsServiceIdAdded(string serviceId) =>
+        Services.Any(s => string.Equals(s.Id, serviceId, StringComparison.OrdinalIgnoreCase));
+
+    private void UpdateCatalogStatus(string? customDetail = null, bool isError = false)
+    {
+        IsCatalogError = isError;
+        CatalogStatusText = _geoSiteCatalog.SourceSummary;
+        if (!string.IsNullOrEmpty(customDetail))
+        {
+            CatalogDetailText = customDetail;
+        }
+        else if (_geoSiteCatalog.LastUpdated is { } dt)
+        {
+            CatalogDetailText = $"本地缓存更新时间：{dt:yyyy-MM-dd HH:mm:ss}（%APPDATA%\\HarnessProxy\\dlc.dat）";
+        }
+        else
+        {
+            CatalogDetailText = "当前使用内置离线精选库；点击「更新 v2fly 规则库」可拉取完整社区规则（1,400+ 网站与软件）";
+        }
+    }
+
+    private void RefreshCatalogSearch()
+    {
+        var (items, totalMatched) = _geoSiteCatalog.Search(_searchQuery, limit: 60);
+        SearchResults.Clear();
+        foreach (var match in items)
+        {
+            var id = $"geosite:{match.Entry.Tag.ToLowerInvariant()}";
+            SearchResults.Add(new CatalogSearchItemViewModel(match, IsServiceIdAdded(id)));
+        }
+
+        if (string.IsNullOrWhiteSpace(_searchQuery))
+        {
+            SearchStatsText = $"热门推荐 · 显示 {items.Count} / {totalMatched} 个可用规则（支持中文名、服务名、域名反查）";
+        }
+        else
+        {
+            SearchStatsText = $"匹配到 {totalMatched} 个结果" + (totalMatched > items.Count ? $"（显示前 {items.Count} 个）" : "");
+        }
+
+        RefreshQuickAddState();
+    }
+
+    private void RefreshCatalogAddedStates()
+    {
+        foreach (var item in SearchResults)
+            item.IsAdded = IsServiceIdAdded($"geosite:{item.Tag.ToLowerInvariant()}");
+        RefreshQuickAddState();
+    }
+
+    private void RefreshQuickAddState()
+    {
+        var host = DomainCatalog.NormalizeHost(_searchQuery ?? "");
+        bool valid = !string.IsNullOrWhiteSpace(host) && DomainCatalog.IsValidHost(host);
+        if (valid && !IsServiceIdAdded($"custom:{host}"))
+        {
+            CanQuickAddDomain = true;
+            QuickAddDomainHost = host;
+            QuickAddDomainText = $"直接将 \"{host}\" 添加为自定义加速服务（自动补充 www 子域）";
+        }
+        else
+        {
+            CanQuickAddDomain = false;
+            QuickAddDomainHost = "";
+            QuickAddDomainText = "";
+        }
+    }
+
+    private async Task UpdateGeoSiteAsync()
+    {
+        if (IsUpdatingCatalog) return;
+        IsUpdatingCatalog = true;
+        UpdateCatalogStatus("正在下载最新 v2fly/domain-list-community 规则库（优先通过本地代理）…", isError: false);
+        try
+        {
+            var proxy = BuildProxy();
+            var (entryCount, ruleCount, usedUrl) = await _geoSiteCatalog.DownloadLatestAsync(proxy, CancellationToken.None);
+            UpdateCatalogStatus($"更新成功：{entryCount} 个服务（{ruleCount:N0} 条规则），来源：{usedUrl}", isError: false);
+            Log.Success($"v2fly GeoSite 规则库已更新：{entryCount} 个服务，{ruleCount:N0} 条规则");
+            RefreshCatalogSearch();
+        }
+        catch (Exception ex)
+        {
+            UpdateCatalogStatus($"更新失败：{ex.Message}", isError: true);
+            Log.Error($"更新 v2fly 规则库失败：{ex.Message}");
+        }
+        finally
+        {
+            IsUpdatingCatalog = false;
+        }
+    }
+
+    private async Task ImportGeoSiteFileAsync()
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "导入 GeoSite 规则文件（dlc.dat / geosite.dat 或 domain-list-community 文本文件）",
+            Filter = "GeoSite 规则文件 (*.dat;*.txt;*)|*.dat;*.txt;*.*",
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        try
+        {
+            var (isDat, count, singleEntry) = await _geoSiteCatalog.ImportFileAsync(dlg.FileName);
+            if (isDat)
+            {
+                UpdateCatalogStatus($"已导入本地 GeoSite 数据库：{count} 个服务（{_geoSiteCatalog.TotalRuleCount:N0} 条规则）", isError: false);
+                Log.Success($"已导入本地 GeoSite 数据库：{dlg.FileName}（{count} 个服务）");
+                RefreshCatalogSearch();
+            }
+            else if (singleEntry is not null)
+            {
+                var svcCfg = GeoSiteCatalog.BuildUserService(singleEntry);
+                if (svcCfg.Groups.Count == 0)
+                {
+                    Log.Warn($"规则文件 {Path.GetFileName(dlg.FileName)} 中没有可用的合法域名");
+                    UpdateCatalogStatus($"导入的规则文件 {Path.GetFileName(dlg.FileName)} 中没有可用的合法域名", isError: true);
+                    return;
+                }
+                AddOrReplaceUserService(svcCfg);
+                UpdateCatalogStatus($"已从文本规则导入服务：{svcCfg.Name}", isError: false);
+            }
+        }
+        catch (Exception ex)
+        {
+            UpdateCatalogStatus($"导入规则失败：{ex.Message}", isError: true);
+            Log.Error($"导入规则文件失败：{ex.Message}");
+        }
+    }
+
+    private void AddCatalogEntry(CatalogSearchItemViewModel item)
+    {
+        if (item.IsAdded)
+        {
+            RemoveCatalogEntry(item);
+            return;
+        }
+
+        if (item.TotalUsableHosts > 1500)
+        {
+            var r = MessageBox.Show(
+                $"「{item.DisplayName}」包含 {item.TotalUsableHosts:N0} 个域名，写入系统 hosts 后条目较多，可能会略微增加系统 DNS 解析开销。\n\n确定要添加到加速列表吗？",
+                "HarnessProxy",
+                MessageBoxButton.OKCancel,
+                MessageBoxImage.Warning);
+            if (r != MessageBoxResult.OK) return;
+        }
+
+        var cfg = GeoSiteCatalog.BuildUserService(item.Entry);
+        if (cfg.Groups.Count == 0)
+        {
+            Log.Warn($"规则 {item.Tag} 中没有可写入 hosts 的有效域名");
+            return;
+        }
+
+        AddOrReplaceUserService(cfg);
+    }
+
+    private void RemoveCatalogEntry(CatalogSearchItemViewModel item)
+    {
+        var id = $"geosite:{item.Tag.ToLowerInvariant()}";
+        var svc = Services.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (svc is not null) RemoveService(svc);
+    }
+
+    private void AddQuickDomainService()
+    {
+        if (!CanQuickAddDomain || string.IsNullOrWhiteSpace(QuickAddDomainHost)) return;
+        var cfg = GeoSiteCatalog.BuildQuickDomainService(QuickAddDomainHost);
+        AddOrReplaceUserService(cfg);
+        SearchQuery = "";
+    }
+
+    private void AddOrReplaceUserService(UserServiceConfig cfg)
+    {
+        var existingSvc = Services.FirstOrDefault(s => string.Equals(s.Id, cfg.Id, StringComparison.OrdinalIgnoreCase));
+        if (existingSvc is not null)
+        {
+            RemoveService(existingSvc);
+        }
+
+        _config.UserServices.Add(cfg);
+        AddServiceDefinition(cfg.ToDefinition(), isRemovable: true, sourceTag: cfg.SourceTag);
+
+        OnPropertyChanged(nameof(FilteredServices));
+        RefreshCatalogAddedStates();
+        OnGroupsChanged();
+
+        var hostCount = cfg.Groups.Where(g => g.DefaultEnabled).SelectMany(g => g.Hosts).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        Log.Success($"已添加加速服务：{cfg.Name}（默认启用 {hostCount} 个域名）");
+    }
+
+    private void RemoveService(DomainServiceViewModel svc)
+    {
+        if (!svc.IsRemovable) return;
+
+        foreach (var g in svc.Groups.ToList())
+        {
+            Groups.Remove(g);
+            _config.Groups.Remove(g.Id);
+        }
+
+        Services.Remove(svc);
+        _config.UserServices.RemoveAll(u => string.Equals(u.Id, svc.Id, StringComparison.OrdinalIgnoreCase));
+
+        OnPropertyChanged(nameof(FilteredServices));
+        RefreshCatalogAddedStates();
+        OnGroupsChanged();
+        Log.Info($"已移除加速服务：{svc.Name}");
     }
 }

@@ -133,6 +133,8 @@
                         <StackPanel>
                             <RadioButton Style="{StaticResource NavButton}" Tag="&#xE945;" Content="网络加速" GroupName="nav"
                                          IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=home}" />
+                            <RadioButton Style="{StaticResource NavButton}" Tag="&#xE8F1;" Content="规则库" GroupName="nav"
+                                         IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=catalog}" />
                             <RadioButton Style="{StaticResource NavButton}" Tag="&#xE774;" Content="代理设置" GroupName="nav"
                                          IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=proxy}" />
                             <RadioButton Style="{StaticResource NavButton}" Tag="&#xE768;" Content="启动器" GroupName="nav"
@@ -153,7 +155,7 @@
                 </Border>
 
                 <!-- ================= 右侧主区域 ================= -->
-                <Grid Grid.Column="1">
+                <Grid Grid.Column="1" Background="{DynamicResource ContentPaneBg}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="38" />
                         <RowDefinition Height="*" />
@@ -344,72 +346,461 @@
                                     </Grid>
                                 </Border>
 
-                                <!-- 加速规则列表（Steam++ 风格一体化列表） -->
-                                <DockPanel Margin="2,22,2,8">
-                                    <TextBlock DockPanel.Dock="Right" Text="勾选域名将重定向至本地并通过代理转发"
-                                               FontSize="11.5" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
-                                    <TextBlock Text="加速规则" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                                <!-- 分类筛选与操作栏（类 Steam++ 分级控制） -->
+                                <DockPanel Margin="2,22,2,10">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource GhostButton}" Content="+ 添加服务"
+                                                Command="{Binding NavigateCommand}" CommandParameter="catalog" />
+                                        <Button Style="{StaticResource GhostButton}" Content="展开全部" Margin="4,0,0,0"
+                                                Command="{Binding ExpandAllServicesCommand}" />
+                                        <Button Style="{StaticResource GhostButton}" Content="收起全部" Margin="4,0,0,0"
+                                                Command="{Binding CollapseAllServicesCommand}" />
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="加速服务" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        <Border CornerRadius="6" Background="{DynamicResource SegmentBg}"
+                                                BorderBrush="{DynamicResource BorderDefault}" BorderThickness="1" Padding="1">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton Style="{StaticResource SegmentButton}" MinWidth="64" Height="24" FontSize="11.5"
+                                                             Content="全部服务" GroupName="cat"
+                                                             IsChecked="{Binding SelectedCategory, Converter={StaticResource EqBool}, ConverterParameter=all}" />
+                                                <RadioButton Style="{StaticResource SegmentButton}" MinWidth="64" Height="24" FontSize="11.5"
+                                                             Content="AI 编程" GroupName="cat"
+                                                             IsChecked="{Binding SelectedCategory, Converter={StaticResource EqBool}, ConverterParameter=ai}" />
+                                                <RadioButton Style="{StaticResource SegmentButton}" MinWidth="64" Height="24" FontSize="11.5"
+                                                             Content="代码平台" GroupName="cat"
+                                                             IsChecked="{Binding SelectedCategory, Converter={StaticResource EqBool}, ConverterParameter=dev}" />
+                                                <RadioButton Style="{StaticResource SegmentButton}" MinWidth="64" Height="24" FontSize="11.5"
+                                                             Content="规则库" GroupName="cat"
+                                                             IsChecked="{Binding SelectedCategory, Converter={StaticResource EqBool}, ConverterParameter=community}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
                                 </DockPanel>
 
-                                <Border Style="{StaticResource Card}" Padding="0">
-                                    <StackPanel>
-                                        <ItemsControl ItemsSource="{Binding Groups}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="{x:Type vm:DomainGroupViewModel}">
-                                                    <Border Style="{StaticResource RuleRowBorder}">
-                                                        <StackPanel>
-                                                            <Grid>
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="28" />
-                                                                    <ColumnDefinition Width="*" />
-                                                                    <ColumnDefinition Width="Auto" />
-                                                                </Grid.ColumnDefinitions>
+                                <!-- 三级树状服务卡片列表（一级服务 -> 二级子项 -> 三级域名） -->
+                                <ItemsControl ItemsSource="{Binding FilteredServices}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:DomainServiceViewModel}">
+                                            <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,10">
+                                                <StackPanel>
+                                                    <!-- 一级：平台服务头 -->
+                                                    <Border Padding="16,13" Background="Transparent">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
 
-                                                                <TextBlock Text="{Binding Glyph}" FontSize="15" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                                                    <TextBlock.Style>
-                                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                                                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
-                                                                            <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding IsEnabled}" Value="True">
-                                                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-                                                                                </DataTrigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
-                                                                    </TextBlock.Style>
-                                                                </TextBlock>
+                                                            <Border Width="34" Height="34" CornerRadius="8" Background="{Binding SoftBrush}" VerticalAlignment="Center">
+                                                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="16" Foreground="{Binding Brush}" />
+                                                            </Border>
 
-                                                                <StackPanel Grid.Column="1" Margin="4,0,12,0" VerticalAlignment="Center">
+                                                            <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                                    <Border Background="{DynamicResource TagBg}" BorderBrush="{DynamicResource TagBorder}"
+                                                                            BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding Badge}" FontSize="10.5" Foreground="{DynamicResource TextSecondary}" />
+                                                                    </Border>
+                                                                    <Border CornerRadius="4" Padding="6,1" Margin="6,0,0,0" BorderThickness="1" VerticalAlignment="Center">
+                                                                        <Border.Style>
+                                                                            <Style TargetType="Border">
+                                                                                <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
+                                                                                <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsEnabled}" Value="True">
+                                                                                        <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+                                                                                        <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </Border.Style>
+                                                                        <TextBlock Text="{Binding StatusText}" FontSize="10.5">
+                                                                            <TextBlock.Style>
+                                                                                <Style TargetType="TextBlock">
+                                                                                    <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                                                                    <Style.Triggers>
+                                                                                        <DataTrigger Binding="{Binding IsEnabled}" Value="True">
+                                                                                            <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
+                                                                                        </DataTrigger>
+                                                                                    </Style.Triggers>
+                                                                                </Style>
+                                                                            </TextBlock.Style>
+                                                                        </TextBlock>
+                                                                    </Border>
+                                                                </StackPanel>
+                                                                <TextBlock Text="{Binding Description}" Style="{StaticResource SubText}" FontSize="11.5" Margin="0,3,0,0" />
+                                                            </StackPanel>
+
+                                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <Button Style="{StaticResource GhostButton}" Margin="0,0,4,0" Padding="8,4"
+                                                                        Content="移除" Foreground="{DynamicResource DangerText}"
+                                                                        Visibility="{Binding IsRemovable, Converter={StaticResource BoolVis}}"
+                                                                        Command="{Binding DataContext.RemoveServiceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                        CommandParameter="{Binding}" />
+                                                                <Button Style="{StaticResource GhostButton}" Margin="0,0,10,0" Padding="8,4"
+                                                                        Command="{Binding DataContext.ToggleServiceExpandCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                        CommandParameter="{Binding}">
                                                                     <StackPanel Orientation="Horizontal">
-                                                                        <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
-                                                                        <Button Style="{StaticResource GhostButton}" Margin="8,0,0,0" Padding="6,2"
-                                                                                Command="{Binding DataContext.ToggleGroupExpandCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                                CommandParameter="{Binding}">
-                                                                            <StackPanel Orientation="Horizontal">
-                                                                                <TextBlock Text="{Binding CountText}" FontSize="11" />
-                                                                                <TextBlock FontSize="8.5" Margin="4,1,0,0">
+                                                                        <TextBlock Text="子项" FontSize="11.5" />
+                                                                        <TextBlock FontSize="8.5" Margin="4,1,0,0">
+                                                                            <TextBlock.Style>
+                                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                                                    <Setter Property="Text" Value="&#xE70D;" />
+                                                                                    <Style.Triggers>
+                                                                                        <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                                                            <Setter Property="Text" Value="&#xE70E;" />
+                                                                                        </DataTrigger>
+                                                                                    </Style.Triggers>
+                                                                                </Style>
+                                                                            </TextBlock.Style>
+                                                                        </TextBlock>
+                                                                    </StackPanel>
+                                                                </Button>
+                                                                <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsEnabled}" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Border>
+
+                                                    <!-- 二级：功能子项抽屉 -->
+                                                    <StackPanel Visibility="{Binding IsExpanded, Converter={StaticResource BoolVis}}">
+                                                        <Border Height="1" Background="{DynamicResource BorderSubtle}" />
+                                                        <Border Background="{DynamicResource SurfaceSubtleBg}"
+                                                                BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1"
+                                                                Padding="16,7">
+                                                            <DockPanel>
+                                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <Button Style="{StaticResource GhostButton}" Padding="8,2" FontSize="11" Content="推荐默认"
+                                                                            Command="{Binding DataContext.ResetServiceGroupsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                            CommandParameter="{Binding}" />
+                                                                    <Button Style="{StaticResource GhostButton}" Padding="8,2" FontSize="11" Margin="4,0,0,0" Content="全选"
+                                                                            Command="{Binding DataContext.SelectAllServiceGroupsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                            CommandParameter="{Binding}" />
+                                                                </StackPanel>
+                                                                <TextBlock Text="勾选需要加速的功能模块，点击域名数量可查看明细"
+                                                                           FontSize="11" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                                            </DockPanel>
+                                                        </Border>
+
+                                                        <ItemsControl ItemsSource="{Binding Groups}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate DataType="{x:Type vm:DomainGroupViewModel}">
+                                                                    <Border Style="{StaticResource RuleRowBorder}" Padding="24,10,16,10">
+                                                                        <StackPanel>
+                                                                            <Grid>
+                                                                                <Grid.ColumnDefinitions>
+                                                                                    <ColumnDefinition Width="24" />
+                                                                                    <ColumnDefinition Width="*" />
+                                                                                    <ColumnDefinition Width="Auto" />
+                                                                                </Grid.ColumnDefinitions>
+
+                                                                                <TextBlock Text="{Binding Glyph}" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Center">
                                                                                     <TextBlock.Style>
                                                                                         <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                                                                            <Setter Property="Text" Value="&#xE70D;" />
+                                                                                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
                                                                                             <Style.Triggers>
-                                                                                                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                                                                                                    <Setter Property="Text" Value="&#xE70E;" />
+                                                                                                <DataTrigger Binding="{Binding IsEnabled}" Value="True">
+                                                                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
                                                                                                 </DataTrigger>
                                                                                             </Style.Triggers>
                                                                                         </Style>
                                                                                     </TextBlock.Style>
                                                                                 </TextBlock>
+
+                                                                                <StackPanel Grid.Column="1" Margin="4,0,12,0" VerticalAlignment="Center">
+                                                                                    <StackPanel Orientation="Horizontal">
+                                                                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
+                                                                                        <Button Style="{StaticResource GhostButton}" Margin="8,0,0,0" Padding="6,2"
+                                                                                                Command="{Binding DataContext.ToggleGroupExpandCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                                CommandParameter="{Binding}">
+                                                                                            <StackPanel Orientation="Horizontal">
+                                                                                                <TextBlock Text="{Binding CountText}" FontSize="11" />
+                                                                                                <TextBlock FontSize="8.5" Margin="4,1,0,0">
+                                                                                                    <TextBlock.Style>
+                                                                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                                                                            <Setter Property="Text" Value="&#xE70D;" />
+                                                                                                            <Style.Triggers>
+                                                                                                                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                                                                                    <Setter Property="Text" Value="&#xE70E;" />
+                                                                                                                </DataTrigger>
+                                                                                                            </Style.Triggers>
+                                                                                                        </Style>
+                                                                                                    </TextBlock.Style>
+                                                                                                </TextBlock>
+                                                                                            </StackPanel>
+                                                                                        </Button>
+                                                                                    </StackPanel>
+                                                                                    <TextBlock Text="{Binding Description}" Style="{StaticResource SubText}" FontSize="11.5" Margin="0,2,0,0" />
+                                                                                </StackPanel>
+
+                                                                                <CheckBox Grid.Column="2" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsEnabled}" />
+                                                                            </Grid>
+
+                                                                            <!-- 三级：展开的具体域名标签（最多展示 80 条防卡顿） -->
+                                                                            <StackPanel Margin="28,8,0,2"
+                                                                                        Visibility="{Binding IsExpanded, Converter={StaticResource BoolVis}}">
+                                                                                <ItemsControl ItemsSource="{Binding PreviewHosts}">
+                                                                                    <ItemsControl.ItemsPanel>
+                                                                                        <ItemsPanelTemplate>
+                                                                                            <WrapPanel />
+                                                                                        </ItemsPanelTemplate>
+                                                                                    </ItemsControl.ItemsPanel>
+                                                                                    <ItemsControl.ItemTemplate>
+                                                                                        <DataTemplate>
+                                                                                            <Border Background="{DynamicResource TagBg}"
+                                                                                                    BorderBrush="{DynamicResource TagBorder}"
+                                                                                                    BorderThickness="1" CornerRadius="4"
+                                                                                                    Padding="7,2.5" Margin="0,0,6,6">
+                                                                                                <TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}"
+                                                                                                           FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
+                                                                                            </Border>
+                                                                                        </DataTemplate>
+                                                                                    </ItemsControl.ItemTemplate>
+                                                                                </ItemsControl>
+                                                                                <TextBlock Text="{Binding MoreHostsText}" FontSize="11"
+                                                                                           Foreground="{DynamicResource TextMuted}" Margin="0,0,0,4"
+                                                                                           Visibility="{Binding HasMoreHosts, Converter={StaticResource BoolVis}}" />
                                                                             </StackPanel>
-                                                                        </Button>
-                                                                    </StackPanel>
-                                                                    <TextBlock Text="{Binding Description}" Style="{StaticResource SubText}" FontSize="11.5" Margin="0,2,0,0" />
+                                                                        </StackPanel>
+                                                                    </Border>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- 自定义域名卡片 -->
+                                <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,4">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="28" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="&#xE710;" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding CustomEnabled}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <StackPanel Grid.Column="1" Margin="4,0,12,0" VerticalAlignment="Center">
+                                                <TextBlock Text="自定义域名" FontSize="13.5" FontWeight="Medium" />
+                                                <TextBlock Text="每行一个完整域名（不支持通配符），例如 play.googleapis.com"
+                                                           Style="{StaticResource SubText}" FontSize="11.5" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <CheckBox Grid.Column="2" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CustomEnabled}" />
+                                        </Grid>
+                                        <TextBox Margin="32,10,0,2" Height="68" AcceptsReturn="True" TextWrapping="NoWrap"
+                                                 VerticalContentAlignment="Top" Padding="10,7"
+                                                 FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                                 VerticalScrollBarVisibility="Auto"
+                                                 Text="{Binding CustomHostsText, UpdateSourceTrigger=PropertyChanged}"
+                                                 Visibility="{Binding CustomEnabled, Converter={StaticResource BoolVis}}" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- ========== 1.5 规则库（v2fly GeoSite 搜索与添加） ========== -->
+                        <ScrollViewer Style="{StaticResource PageScroll}"
+                                      Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=catalog}">
+                            <StackPanel>
+                                <!-- 顶部标题与操作按钮 -->
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource SecondaryButton}" Height="34" Margin="0,0,8,0"
+                                                Command="{Binding ImportGeoSiteFileCommand}" Content="导入本地规则" />
+                                        <Button Style="{StaticResource PrimaryButton}" Height="34"
+                                                Command="{Binding UpdateGeoSiteCommand}" Content="{Binding UpdateCatalogButtonText}" />
+                                    </StackPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="规则库" Style="{StaticResource PageTitle}" />
+                                        <TextBlock Text="搜索并添加 v2fly GeoSite 网站与软件加速规则，自动按功能分组"
+                                                   Style="{StaticResource SubText}" Margin="0,5,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <!-- 状态信息条 -->
+                                <Border Margin="0,14,0,0" CornerRadius="6" Padding="12,9" BorderThickness="1">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsCatalogError}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBorder}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding CatalogStatusText}" FontSize="12.5" FontWeight="Medium"
+                                                   Foreground="{DynamicResource TextPrimary}" />
+                                        <TextBlock Text="{Binding CatalogDetailText}" FontSize="11.5" Margin="0,3,0,0" TextWrapping="Wrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsCatalogError}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 搜索框与快捷标签 -->
+                                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="14"
+                                                       Foreground="{DynamicResource TextMuted}" Margin="2,0,10,0" />
+                                            <TextBox Grid.Column="1" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                                     ToolTip="支持输入服务名（如 anthropic、discord）、中文名（如 油管、推特）或域名（如 huggingface.co）" />
+                                            <Button Grid.Column="2" Style="{StaticResource GhostButton}" Content="清空" Margin="8,0,0,0"
+                                                    Command="{Binding ClearSearchCommand}"
+                                                    Visibility="{Binding SearchQuery, Converter={StaticResource BoolVis}}" />
+                                        </Grid>
+
+                                        <ItemsControl ItemsSource="{Binding QuickSearchTags}" Margin="0,10,0,0">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource GhostButton}" Padding="8,3" Margin="0,0,6,6"
+                                                            Command="{Binding DataContext.ApplyQuickTagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}">
+                                                        <TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" />
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <TextBlock Text="{Binding SearchStatsText}" FontSize="11.5"
+                                                   Foreground="{DynamicResource TextMuted}" Margin="2,4,0,0" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 快捷添加任意合法域名 -->
+                                <Border Style="{StaticResource SubtleCard}" Margin="0,10,0,0"
+                                        Visibility="{Binding CanQuickAddDomain, Converter={StaticResource BoolVis}}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0"
+                                                Content="直接添加" Command="{Binding AddQuickDomainServiceCommand}" VerticalAlignment="Center" />
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding QuickAddDomainText}" FontSize="12.5" FontWeight="Medium"
+                                                       Foreground="{DynamicResource TextPrimary}" />
+                                            <TextBlock Text="未命中规则库或需要单独加速该域名时，可直接创建为独立服务卡片"
+                                                       FontSize="11" Foreground="{DynamicResource TextMuted}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+
+                                <!-- 搜索结果列表 -->
+                                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="0"
+                                        Visibility="{Binding SearchResults.Count, Converter={StaticResource BoolVis}}">
+                                    <ItemsControl ItemsSource="{Binding SearchResults}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:CatalogSearchItemViewModel}">
+                                                <Border Style="{StaticResource RuleRowBorder}" Padding="16,12">
+                                                    <StackPanel>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+
+                                                            <StackPanel Margin="0,0,14,0" VerticalAlignment="Center">
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <TextBlock Text="{Binding DisplayName}" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                                    <Border Background="{DynamicResource TagBg}" BorderBrush="{DynamicResource TagBorder}"
+                                                                            BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding Tag}" FontFamily="{StaticResource MonoFont}"
+                                                                                   FontSize="10.5" Foreground="{DynamicResource TextSecondary}" />
+                                                                    </Border>
+                                                                    <Border Background="{DynamicResource TagBg}" BorderBrush="{DynamicResource TagBorder}"
+                                                                            BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding SourceLabel}" FontSize="10.5" Foreground="{DynamicResource TextMuted}" />
+                                                                    </Border>
+                                                                    <Border Background="{DynamicResource SurfaceSubtleBg}" BorderBrush="{DynamicResource BorderSubtle}"
+                                                                            BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding HostSummaryText}" FontSize="10.5" Foreground="{DynamicResource TextSecondary}" />
+                                                                    </Border>
+                                                                    <Border Background="{DynamicResource WarnSoft}" BorderBrush="{DynamicResource BorderSubtle}"
+                                                                            BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                                            Visibility="{Binding IsLargeList, Converter={StaticResource BoolVis}}">
+                                                                        <TextBlock Text="条目较多" FontSize="10.5" Foreground="{DynamicResource WarnText}" />
+                                                                    </Border>
                                                                 </StackPanel>
+                                                                <TextBlock Text="{Binding Description}" Style="{StaticResource SubText}" FontSize="11.5" Margin="0,3,0,0" />
+                                                                <TextBlock Text="{Binding SampleHostsText}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                                                           Foreground="{DynamicResource TextMuted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+                                                                           Visibility="{Binding SampleHostsText, Converter={StaticResource BoolVis}}" />
+                                                            </StackPanel>
 
-                                                                <CheckBox Grid.Column="2" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsEnabled}" />
-                                                            </Grid>
+                                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <Button Style="{StaticResource GhostButton}" Margin="0,0,8,0" Padding="8,4"
+                                                                        Command="{Binding DataContext.ToggleCatalogItemExpandCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                        CommandParameter="{Binding}">
+                                                                    <StackPanel Orientation="Horizontal">
+                                                                        <TextBlock Text="预览" FontSize="11.5" />
+                                                                        <TextBlock FontSize="8.5" Margin="4,1,0,0">
+                                                                            <TextBlock.Style>
+                                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                                                    <Setter Property="Text" Value="&#xE70D;" />
+                                                                                    <Style.Triggers>
+                                                                                        <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                                                            <Setter Property="Text" Value="&#xE70E;" />
+                                                                                        </DataTrigger>
+                                                                                    </Style.Triggers>
+                                                                                </Style>
+                                                                            </TextBlock.Style>
+                                                                        </TextBlock>
+                                                                    </StackPanel>
+                                                                </Button>
 
-                                                            <!-- 展开的紧凑域名标签 -->
-                                                            <ItemsControl ItemsSource="{Binding Hosts}" Margin="32,10,0,2"
-                                                                          Visibility="{Binding IsExpanded, Converter={StaticResource BoolVis}}">
+                                                                <Button Style="{StaticResource PrimaryButton}" Height="30" MinWidth="68" Padding="12,0"
+                                                                        Content="添加"
+                                                                        Command="{Binding DataContext.AddCatalogEntryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                        CommandParameter="{Binding}"
+                                                                        Visibility="{Binding IsAdded, Converter={StaticResource InvBoolVis}}" />
+                                                                <Button Style="{StaticResource SecondaryButton}" Height="30" MinWidth="68" Padding="12,0"
+                                                                        Content="移除" Foreground="{DynamicResource DangerText}"
+                                                                        Command="{Binding DataContext.RemoveCatalogEntryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                        CommandParameter="{Binding}"
+                                                                        Visibility="{Binding IsAdded, Converter={StaticResource BoolVis}}" />
+                                                            </StackPanel>
+                                                        </Grid>
+
+                                                        <!-- 展开的预览域名列表 -->
+                                                        <StackPanel Margin="0,10,0,2"
+                                                                    Visibility="{Binding IsExpanded, Converter={StaticResource BoolVis}}">
+                                                            <ItemsControl ItemsSource="{Binding PreviewHosts}">
                                                                 <ItemsControl.ItemsPanel>
                                                                     <ItemsPanelTemplate>
                                                                         <WrapPanel />
@@ -427,49 +818,37 @@
                                                                     </DataTemplate>
                                                                 </ItemsControl.ItemTemplate>
                                                             </ItemsControl>
+                                                            <TextBlock Text="{Binding MorePreviewText}" FontSize="11"
+                                                                       Foreground="{DynamicResource TextMuted}"
+                                                                       Visibility="{Binding HasMorePreviewHosts, Converter={StaticResource BoolVis}}" />
                                                         </StackPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-
-                                        <!-- 自定义域名（一体化末行） -->
-                                        <Border Padding="16,12" Background="Transparent">
-                                            <StackPanel>
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="28" />
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBlock Text="&#xE710;" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                                                <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding CustomEnabled}" Value="True">
-                                                                        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                    <StackPanel Grid.Column="1" Margin="4,0,12,0" VerticalAlignment="Center">
-                                                        <TextBlock Text="自定义域名" FontSize="13.5" FontWeight="Medium" />
-                                                        <TextBlock Text="每行一个完整域名（不支持通配符），例如 play.googleapis.com"
-                                                                   Style="{StaticResource SubText}" FontSize="11.5" Margin="0,2,0,0" />
                                                     </StackPanel>
-                                                    <CheckBox Grid.Column="2" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CustomEnabled}" />
-                                                </Grid>
-                                                <TextBox Margin="32,10,0,2" Height="68" AcceptsReturn="True" TextWrapping="NoWrap"
-                                                         VerticalContentAlignment="Top" Padding="10,7"
-                                                         FontFamily="{StaticResource MonoFont}" FontSize="12"
-                                                         VerticalScrollBarVisibility="Auto"
-                                                         Text="{Binding CustomHostsText, UpdateSourceTrigger=PropertyChanged}"
-                                                         Visibility="{Binding CustomEnabled, Converter={StaticResource BoolVis}}" />
-                                            </StackPanel>
-                                        </Border>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+
+                                <!-- 空搜索结果提示 -->
+                                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="24"
+                                        Visibility="{Binding SearchResults.Count, Converter={StaticResource InvBoolVis}}">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="24" Foreground="{DynamicResource TextMuted}" />
+                                        <TextBlock Text="未找到匹配的规则集" FontSize="13.5" FontWeight="Medium" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                                        <TextBlock Text="可尝试输入英文服务名、中文别名，或点击右上角「更新 v2fly 规则库」获取 1,400+ 社区规则"
+                                                   Style="{StaticResource SubText}" Margin="0,4,0,0" HorizontalAlignment="Center" />
                                     </StackPanel>
+                                </Border>
+
+                                <!-- 规则库与 GeoIP 说明 -->
+                                <Border Style="{StaticResource SubtleCard}" Margin="0,12,0,0">
+                                    <TextBlock Style="{StaticResource SubText}" LineHeight="20">
+                                        <Run Text="说明：" FontWeight="Medium" Foreground="{DynamicResource TextPrimary}" />
+                                        规则库兼容
+                                        <Run FontFamily="{StaticResource MonoFont}" Text="v2fly/domain-list-community (dlc.dat / geosite.dat)" Foreground="{DynamicResource TextPrimary}" />
+                                        与单条文本规则；更新时会优先使用已配置的本地代理下载，并自动过滤广告（<Run FontFamily="{StaticResource MonoFont}" Text="@ads" Foreground="{DynamicResource TextPrimary}" />）及正则规则。
+                                        由于本工具基于系统 hosts 与本地 443/80 SNI 透明转发，仅支持基于域名的 GeoSite 规则；IP 段规则（GeoIP）需通过代理客户端的 TUN/路由分流模式生效。
+                                    </TextBlock>
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
@@ -957,7 +1336,7 @@
                                                                FontSize="11" Foreground="{DynamicResource TextSecondary}" />
                                                 </Border>
                                             </StackPanel>
-                                            <TextBlock Text="Antigravity 本地代理加速器 · 透明 SNI 转发，不解密 HTTPS"
+                                            <TextBlock Text="Antigravity / Codex / GitHub 本地代理加速器 · 透明 SNI 转发，不解密 HTTPS"
                                                        Style="{StaticResource SubText}" Margin="0,4,0,0" />
                                         </StackPanel>
                                     </StackPanel>

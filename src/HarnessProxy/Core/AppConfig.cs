@@ -19,6 +19,38 @@ public static class AppPaths
     }
 
     public static string ConfigFile => Path.Combine(DataDirectory, "config.json");
+    public static string GeoSiteCacheFile => Path.Combine(DataDirectory, "dlc.dat");
+}
+
+public sealed class UserGroupConfig
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string Glyph { get; set; } = "\uE774";
+    public string Color { get; set; } = "#3B82F6";
+    public bool DefaultEnabled { get; set; } = true;
+    public List<string> Hosts { get; set; } = new();
+
+    public DomainGroupDefinition ToDefinition() =>
+        new(Id, Name, Description, Glyph, Color, DefaultEnabled, Hosts);
+}
+
+public sealed class UserServiceConfig
+{
+    public string Id { get; set; } = "";
+    public string SourceTag { get; set; } = "";
+    public string CategoryId { get; set; } = "community";
+    public string Name { get; set; } = "";
+    public string Badge { get; set; } = "GeoSite";
+    public string Description { get; set; } = "";
+    public string Glyph { get; set; } = "\uE8F1";
+    public string Color { get; set; } = "#3B82F6";
+    public List<UserGroupConfig> Groups { get; set; } = new();
+
+    public DomainServiceDefinition ToDefinition() =>
+        new(Id, CategoryId, Name, Badge, Description, Glyph, Color, DefaultExpanded: false,
+            Groups.Select(g => g.ToDefinition()).ToList());
 }
 
 public sealed class ProxySettings
@@ -56,6 +88,7 @@ public sealed class AppConfig
 
     public bool CustomEnabled { get; set; } = true;
     public List<string> CustomHosts { get; set; } = new();
+    public List<UserServiceConfig> UserServices { get; set; } = new();
 
     public bool MinimizeToTray { get; set; } = true;
     public bool AutoAccelerateOnStart { get; set; }

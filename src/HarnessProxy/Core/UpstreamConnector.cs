@@ -41,6 +41,60 @@ public static class UpstreamConnector
         }
     }
 
+    /// <summary>通过上游代理建立流连接（释放流时同步关闭底层 TcpClient）。</summary>
+    public static async Task<Stream> ConnectStreamAsync(ProxySettings proxy, string host, int port, CancellationToken ct)
+    {
+        var client = await ConnectAsync(proxy, host, port, ct);
+        return new OwnedTcpStream(client);
+    }
+
+    private sealed class OwnedTcpStream : Stream
+    {
+        private readonly TcpClient _client;
+        private readonly NetworkStream _inner;
+
+        public OwnedTcpStream(TcpClient client)
+        {
+            _client = client;
+            _inner = client.GetStream();
+        }
+
+        public override bool CanRead => _inner.CanRead;
+        public override bool CanSeek => _inner.CanSeek;
+        public override bool CanWrite => _inner.CanWrite;
+        public override long Length => _inner.Length;
+        public override long Position { get => _inner.Position; set => _inner.Position = value; }
+        public override void Flush() => _inner.Flush();
+        public override Task FlushAsync(CancellationToken ct) => _inner.FlushAsync(ct);
+        public override int Read(byte[] buffer, int offset, int count) => _inner.Read(buffer, offset, count);
+        public override int Read(Span<byte> buffer) => _inner.Read(buffer);
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) => _inner.ReadAsync(buffer, offset, count, ct);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) => _inner.ReadAsync(buffer, ct);
+        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
+        public override void SetLength(long value) => _inner.SetLength(value);
+        public override void Write(byte[] buffer, int offset, int count) => _inner.Write(buffer, offset, count);
+        public override void Write(ReadOnlySpan<byte> buffer) => _inner.Write(buffer);
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken ct) => _inner.WriteAsync(buffer, offset, count, ct);
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken ct = default) => _inner.WriteAsync(buffer, ct);
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _inner.Dispose();
+                _client.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await _inner.DisposeAsync();
+            _client.Dispose();
+            await base.DisposeAsync();
+        }
+    }
+
     private static async Task Socks5HandshakeAsync(NetworkStream s, ProxySettings proxy, string host, int port, CancellationToken ct)
     {
         // 1. 方法协商

@@ -13,9 +13,9 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>HarnessProxy</Product>
-    <Description>Antigravity 网络加速器 - 让 Antigravity 的请求走本地 SOCKS5/HTTP 代理</Description>
+    <Description>Antigravity / Codex / GitHub 网络加速器 - 让请求走本地 SOCKS5/HTTP 代理</Description>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
 

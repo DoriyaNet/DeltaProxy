@@ -5,6 +5,7 @@
     <SolidColorBrush x:Key="WindowBg" Color="#000000" />
     <SolidColorBrush x:Key="WindowSheenBrush" Color="Transparent" />
     <SolidColorBrush x:Key="SidebarBg" Color="#050505" />
+    <SolidColorBrush x:Key="ContentPaneBg" Color="Transparent" />
     <SolidColorBrush x:Key="SurfaceBg" Color="#0A0A0A" />
     <SolidColorBrush x:Key="SurfaceSubtleBg" Color="#070707" />
     <SolidColorBrush x:Key="SurfaceHoverBg" Color="#111113" />

@@ -132,6 +132,186 @@ await Test("DomainCatalog normalizes and validates hostnames", () =>
     return Task.CompletedTask;
 });
 
+await Test("DomainCatalog services, categories, and hosts are valid and unique", () =>
+{
+    Assert(DomainCatalog.Categories.Count >= 3, "Expected at least 3 categories");
+    Assert(DomainCatalog.Services.Count >= 3, "Expected at least 3 services");
+
+    var categoryIds = DomainCatalog.Categories.Select(c => c.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    Assert(categoryIds.Contains("all") && categoryIds.Contains("ai") && categoryIds.Contains("dev"), "Missing expected categories");
+
+    var serviceIds = DomainCatalog.Services.Select(s => s.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    Assert(serviceIds.Contains("antigravity"), "Missing antigravity service");
+    Assert(serviceIds.Contains("codex"), "Missing codex service");
+    Assert(serviceIds.Contains("github"), "Missing github service");
+
+    var groupIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var svc in DomainCatalog.Services)
+    {
+        Assert(categoryIds.Contains(svc.CategoryId), $"Unknown category {svc.CategoryId} on service {svc.Id}");
+        Assert(svc.Groups.Count >= 3, $"Service {svc.Id} expected >= 3 groups, got {svc.Groups.Count}");
+        foreach (var grp in svc.Groups)
+        {
+            Assert(groupIds.Add(grp.Id), $"Duplicate group id: {grp.Id}");
+            Assert(grp.Hosts.Count > 0, $"Empty hosts list in group {grp.Id}");
+            foreach (var host in grp.Hosts)
+                Assert(!string.IsNullOrWhiteSpace(host) && DomainCatalog.IsValidHost(host), $"Invalid host '{host}' in group {grp.Id}");
+        }
+    }
+
+    foreach (var legacyId in new[] { "auth", "agent", "cloud", "update" })
+        Assert(groupIds.Contains(legacyId), $"Legacy Antigravity group id missing: {legacyId}");
+
+    Assert(DomainCatalog.Groups.Count == groupIds.Count, "DomainCatalog.Groups count mismatch");
+    return Task.CompletedTask;
+});
+
+byte[] EncodeVarint(ulong value)
+{
+    var bytes = new List<byte>();
+    while (value >= 0x80)
+    {
+        bytes.Add((byte)((value & 0x7F) | 0x80));
+        value >>= 7;
+    }
+    bytes.Add((byte)value);
+    return bytes.ToArray();
+}
+
+byte[] EncodeTag(int field, int wireType) => EncodeVarint((ulong)((field << 3) | wireType));
+
+byte[] EncodeLengthDelimited(int field, ReadOnlySpan<byte> payload)
+{
+    var res = new List<byte>();
+    res.AddRange(EncodeTag(field, 2));
+    res.AddRange(EncodeVarint((ulong)payload.Length));
+    res.AddRange(payload.ToArray());
+    return res.ToArray();
+}
+
+byte[] EncodeString(int field, string text) => EncodeLengthDelimited(field, Encoding.UTF8.GetBytes(text));
+
+byte[] EncodeGeoDomain(GeoSiteDomainType type, string value, params string[] attrs)
+{
+    var buf = new List<byte>();
+    buf.AddRange(EncodeTag(1, 0));
+    buf.AddRange(EncodeVarint((ulong)type));
+    buf.AddRange(EncodeString(2, value));
+    foreach (var attr in attrs)
+    {
+        var ab = new List<byte>();
+        ab.AddRange(EncodeString(1, attr));
+        ab.AddRange(EncodeTag(2, 0));
+        ab.AddRange(EncodeVarint(1)); // bool_value = true
+        buf.AddRange(EncodeLengthDelimited(3, ab.ToArray()));
+    }
+    // Unknown varint field (field 9, wireType 0) to verify skipping
+    buf.AddRange(EncodeTag(9, 0));
+    buf.AddRange(EncodeVarint(42));
+    return buf.ToArray();
+}
+
+await Test("GeoSiteParser parses binary dlc.dat protobuf format with attributes", () =>
+{
+    var gs = new List<byte>();
+    gs.AddRange(EncodeString(1, "Anthropic"));
+    gs.AddRange(EncodeLengthDelimited(2, EncodeGeoDomain(GeoSiteDomainType.Full, "claude.ai")));
+    gs.AddRange(EncodeLengthDelimited(2, EncodeGeoDomain(GeoSiteDomainType.Domain, "anthropic.com", "cn")));
+    gs.AddRange(EncodeLengthDelimited(2, EncodeGeoDomain(GeoSiteDomainType.Plain, "anthropic")));
+    gs.AddRange(EncodeLengthDelimited(2, EncodeGeoDomain(GeoSiteDomainType.Regex, "^claude-.*\\.example\\.com$")));
+    gs.AddRange(EncodeLengthDelimited(2, EncodeGeoDomain(GeoSiteDomainType.Domain, "ads.anthropic.com", "ads")));
+
+    var listBytes = new List<byte>();
+    listBytes.AddRange(EncodeLengthDelimited(1, gs.ToArray()));
+    // Unknown fixed32 field on GeoSiteList (field 8, wireType 5)
+    listBytes.AddRange(EncodeTag(8, 5));
+    listBytes.AddRange(new byte[] { 1, 2, 3, 4 });
+
+    var entries = GeoSiteParser.ParseDat(listBytes.ToArray());
+    Assert(entries.Count == 1, $"Expected 1 entry, got {entries.Count}");
+    var entry = entries[0];
+    Assert(entry.Tag == "anthropic", $"Expected tag anthropic, got {entry.Tag}");
+    Assert(entry.Rules.Count == 5, $"Expected 5 rules, got {entry.Rules.Count}");
+    Assert(entry.Rules[0].Type == GeoSiteDomainType.Full && entry.Rules[0].Value == "claude.ai", "Full rule mismatch");
+    Assert(entry.Rules[1].Type == GeoSiteDomainType.Domain && entry.Rules[1].Attributes.Contains("cn"), "@cn attribute missing");
+    Assert(entry.Rules[2].Type == GeoSiteDomainType.Plain, "Plain rule mismatch");
+    Assert(entry.Rules[3].Type == GeoSiteDomainType.Regex, "Regex rule mismatch");
+    Assert(entry.Rules[4].Attributes.Contains("ads"), "@ads attribute missing");
+    return Task.CompletedTask;
+});
+
+await Test("GeoSiteParser parses v2fly domain-list-community text format with includes", () =>
+{
+    var mainText = """
+        # comment line
+        full:api.example.com
+        domain:example.org @cn
+        bare.example.net # inline comment
+        keyword:example
+        regexp:^sub[0-9]+\.example\.com$
+        ads.example.com @ads
+        include:shared
+        include:main
+        """;
+
+    var sharedText = """
+        shared.example.com
+        include:shared
+        include:main
+        """;
+
+    var entry = GeoSiteParser.ParseText("main", mainText, tag => tag == "shared" ? sharedText : null);
+    Assert(entry.Tag == "main", $"Tag mismatch: {entry.Tag}");
+    Assert(entry.Rules.Any(r => r.Type == GeoSiteDomainType.Full && r.Value == "api.example.com"), "Missing full rule");
+    Assert(entry.Rules.Any(r => r.Type == GeoSiteDomainType.Domain && r.Value == "example.org" && r.Attributes.Contains("cn")), "Missing @cn rule");
+    Assert(entry.Rules.Any(r => r.Type == GeoSiteDomainType.Domain && r.Value == "bare.example.net"), "Missing bare domain rule");
+    Assert(entry.Rules.Any(r => r.Type == GeoSiteDomainType.Plain && r.Value == "example"), "Missing keyword rule");
+    Assert(entry.Rules.Any(r => r.Type == GeoSiteDomainType.Regex), "Missing regexp rule");
+    Assert(entry.Rules.Any(r => r.Type == GeoSiteDomainType.Domain && r.Value == "shared.example.com"), "Missing included rule");
+    return Task.CompletedTask;
+});
+
+await Test("GeoSiteCatalog search, Chinese aliases, and UserServiceConfig conversion", () =>
+{
+    var catalog = new GeoSiteCatalog();
+    catalog.LoadFromCacheOrBuiltIn();
+
+    var (twItems, _) = catalog.Search("推特");
+    Assert(twItems.Any(m => m.Entry.Tag == "twitter"), "Chinese alias search '推特' should match twitter");
+
+    var (hfItems, _) = catalog.Search("huggingface.co");
+    Assert(hfItems.Any(m => m.Entry.Tag == "huggingface"), "Domain search 'huggingface.co' should match huggingface");
+
+    var (clItems, _) = catalog.Search("claude");
+    Assert(clItems.Any(m => m.Entry.Tag == "anthropic"), "Alias search 'claude' should match anthropic");
+
+    var synthetic = new GeoSiteEntry("demo", new[]
+    {
+        new GeoSiteDomainRule(GeoSiteDomainType.Domain, "example.org", Array.Empty<string>()),
+        new GeoSiteDomainRule(GeoSiteDomainType.Full, "api.example.org", Array.Empty<string>()),
+        new GeoSiteDomainRule(GeoSiteDomainType.Domain, "cn.example.org", new[] { "cn" }),
+        new GeoSiteDomainRule(GeoSiteDomainType.Domain, "tracker.example.org", new[] { "ads" }),
+        new GeoSiteDomainRule(GeoSiteDomainType.Plain, "example", Array.Empty<string>()),
+        new GeoSiteDomainRule(GeoSiteDomainType.Regex, "^x\\.example\\.org$", Array.Empty<string>()),
+    });
+
+    var svc = GeoSiteCatalog.BuildUserService(synthetic);
+    var core = svc.Groups.FirstOrDefault(g => g.Id == "geosite.demo.core");
+    var www = svc.Groups.FirstOrDefault(g => g.Id == "geosite.demo.www");
+    var cn = svc.Groups.FirstOrDefault(g => g.Id == "geosite.demo.cn");
+
+    Assert(core is not null && core.DefaultEnabled, "Core group missing or not default enabled");
+    Assert(core!.Hosts.Contains("example.org") && core.Hosts.Contains("api.example.org"), "Core hosts missing");
+    Assert(!core.Hosts.Contains("tracker.example.org"), "@ads host should be filtered");
+    Assert(www is not null && www.DefaultEnabled && www.Hosts.Contains("www.example.org"), "www supplement missing");
+    Assert(cn is not null && !cn.DefaultEnabled && cn.Hosts.Contains("cn.example.org"), "@cn group should exist and default to disabled");
+
+    foreach (var h in svc.Groups.SelectMany(g => g.Hosts))
+        Assert(DomainCatalog.IsValidHost(h), $"Exported host invalid: {h}");
+
+    return Task.CompletedTask;
+});
+
 await Test("HostsManager ApplyToLines and Strip are idempotent and preserve user lines", () =>
 {
     var orig = new List<string> { "# system hosts", "127.0.0.1 my.local" };
