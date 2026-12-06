@@ -1,8 +1,10 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
@@ -104,13 +106,22 @@ public partial class MainWindow : Window
 
     public void ShowFromTray()
     {
+        bool wasHiddenOrMinimized = !IsVisible || WindowState == WindowState.Minimized;
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero)
+        {
+            if (wasHiddenOrMinimized)
+                ShowWindow(hwnd, SwRestore);
+            SetForegroundWindow(hwnd);
+        }
         Activate();
         Topmost = true;
         Topmost = false;
         Focus();
-        AnimateWindowEntrance();
+        if (wasHiddenOrMinimized)
+            AnimateWindowEntrance();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -735,4 +746,12 @@ public partial class MainWindow : Window
             CatalogTagsTranslate.BeginAnimation(TranslateTransform.YProperty, slideAnim);
         }
     }
+
+    private const int SwRestore = 9;
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
 }

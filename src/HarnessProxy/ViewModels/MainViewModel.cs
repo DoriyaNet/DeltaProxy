@@ -371,6 +371,7 @@ public sealed class MainViewModel : ObservableObject
         _minimizeToTray = _config.MinimizeToTray;
         _autoAccelerate = _config.AutoAccelerateOnStart;
         _startMinimized = _config.StartMinimized;
+        _showWindowOnManualLaunch = _config.ShowWindowOnManualLaunch;
         _enableHttpPort80 = _config.EnableHttpPort80;
         _theme = string.Equals(_config.Theme, "light", StringComparison.OrdinalIgnoreCase) ? "light" : "dark";
         ThemeManager.ApplyPalette(_theme);
@@ -644,7 +645,7 @@ public sealed class MainViewModel : ObservableObject
     // ===================== 设置 =====================
     private bool _autoStartOnBoot, _isAutoStartBusy, _autoStartToggledByUser;
     private CancellationTokenSource? _startWaitCts;
-    private bool _minimizeToTray, _autoAccelerate, _startMinimized, _enableHttpPort80;
+    private bool _minimizeToTray, _autoAccelerate, _startMinimized, _showWindowOnManualLaunch, _enableHttpPort80;
 
     public bool CanToggleAutoStart => !_isAutoStartBusy;
     public bool AutoStartOnBoot
@@ -662,6 +663,7 @@ public sealed class MainViewModel : ObservableObject
     public bool MinimizeToTray { get => _minimizeToTray; set { if (Set(ref _minimizeToTray, value)) SaveSettings(); } }
     public bool AutoAccelerateOnStart { get => _autoAccelerate; set { if (Set(ref _autoAccelerate, value)) SaveSettings(); } }
     public bool StartMinimized { get => _startMinimized; set { if (Set(ref _startMinimized, value)) SaveSettings(); } }
+    public bool ShowWindowOnManualLaunch { get => _showWindowOnManualLaunch; set { if (Set(ref _showWindowOnManualLaunch, value)) SaveSettings(); } }
     public bool EnableHttpPort80 { get => _enableHttpPort80; set { if (Set(ref _enableHttpPort80, value)) SaveSettings(); } }
 
     private string _theme = "dark";
@@ -770,6 +772,7 @@ public sealed class MainViewModel : ObservableObject
         _config.MinimizeToTray = _minimizeToTray;
         _config.AutoAccelerateOnStart = _autoAccelerate;
         _config.StartMinimized = _startMinimized;
+        _config.ShowWindowOnManualLaunch = _showWindowOnManualLaunch;
         _config.EnableHttpPort80 = _enableHttpPort80;
         _config.Theme = _theme;
         _config.Save();

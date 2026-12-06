@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Threading;
 using System.Windows;
@@ -16,15 +17,39 @@ public partial class App : Application
     private const string MutexName = "Global\\HarnessProxy.SingleInstance";
     private const string ActivateEventName = "Global\\HarnessProxy.Activate";
 
+    internal static bool ShouldShowWindowOnStartup(bool startMinimized, bool showWindowOnManualLaunch, bool isAutoStart)
+    {
+        if (!startMinimized) return true;
+        if (isAutoStart) return false;
+        return showWindowOnManualLaunch;
+    }
+
+    internal static bool ShouldShowWindowOnManualReopen(bool startMinimized, bool showWindowOnManualLaunch) =>
+        !startMinimized || showWindowOnManualLaunch;
+
+    [DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(uint dwProcessId);
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
+        bool isAutoStart = e.Args.Any(a => string.Equals(a, AutoStartManager.AutoStartArg, StringComparison.OrdinalIgnoreCase));
+
         _mutex = new Mutex(true, MutexName, out var isNew);
         if (!isNew)
         {
-            // 已有实例：唤醒它
-            try { EventWaitHandle.OpenExisting(ActivateEventName).Set(); } catch { }
+            // 已有实例：仅非开机自启的手动启动唤醒它
+            if (!isAutoStart)
+            {
+                try
+                {
+                    AllowSetForegroundWindow(uint.MaxValue);
+                    using var ev = EventWaitHandle.OpenExisting(ActivateEventName);
+                    ev.Set();
+                }
+                catch { }
+            }
             Shutdown();
             return;
         }
@@ -70,15 +95,20 @@ public partial class App : Application
         var t = new Thread(() =>
         {
             while (_activateEvent.WaitOne())
-                Dispatcher.BeginInvoke(window.ShowFromTray);
+            {
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (_vm is not null && ShouldShowWindowOnManualReopen(_vm.StartMinimized, _vm.ShowWindowOnManualLaunch))
+                        window.ShowFromTray();
+                });
+            }
         }) { IsBackground = true };
         t.Start();
 
-        bool isAutoStart = e.Args.Any(a => string.Equals(a, AutoStartManager.AutoStartArg, StringComparison.OrdinalIgnoreCase));
         Log.Info($"HarnessProxy {_vm.AppVersion} {(isAutoStart ? "已开机自动启动" : "已启动")}");
 
-        if (_vm.StartMinimized && _vm.MinimizeToTray) { /* 仅托盘 */ }
-        else window.Show();
+        if (ShouldShowWindowOnStartup(_vm.StartMinimized, _vm.ShowWindowOnManualLaunch, isAutoStart))
+            window.Show();
 
         if (_vm.AutoAccelerateOnStart)
             _ = _vm.ToggleAsync(waitForProxySeconds: isAutoStart ? 30 : 0);

@@ -94,6 +94,7 @@ public sealed class AppConfig
     public bool MinimizeToTray { get; set; } = true;
     public bool AutoAccelerateOnStart { get; set; }
     public bool StartMinimized { get; set; }
+    public bool ShowWindowOnManualLaunch { get; set; } = true;
     public bool EnableHttpPort80 { get; set; } = true;
     public string? AntigravityPath { get; set; }
     public string Theme { get; set; } = "dark";

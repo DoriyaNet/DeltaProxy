@@ -510,7 +510,7 @@
                                                                                     <DataTrigger Binding="{Binding PingLevel}" Value="testing">
                                                                                         <Setter Property="Background" Value="Transparent" />
                                                                                         <Setter Property="BorderBrush" Value="Transparent" />
-                                                                                        <Setter Property="Padding" Value="4,2" />
+                                                                                        <Setter Property="Padding" Value="5,3" />
                                                                                     </DataTrigger>
                                                                                     <DataTrigger Binding="{Binding PingLevel}" Value="good">
                                                                                         <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
@@ -725,7 +725,7 @@
                                                                 <DataTrigger Binding="{Binding CustomPingLevel}" Value="testing">
                                                                     <Setter Property="Background" Value="Transparent" />
                                                                     <Setter Property="BorderBrush" Value="Transparent" />
-                                                                    <Setter Property="Padding" Value="4,2" />
+                                                                    <Setter Property="Padding" Value="5,3" />
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding CustomPingLevel}" Value="good">
                                                                     <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
@@ -1429,6 +1429,24 @@
                                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding StartMinimized}" />
                                             <TextBlock Text="启动时最小化到托盘" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
                                         </DockPanel>
+                                        <ctrl:AnimatedDrawer IsOpen="{Binding StartMinimized}" SlideDistance="6"
+                                                             OpenDurationMs="210" CloseDurationMs="170">
+                                            <Border Background="{DynamicResource SurfaceSubtleBg}"
+                                                    BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0"
+                                                    CornerRadius="0,0,10,10">
+                                                <DockPanel Margin="34,12,18,12">
+                                                    <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}"
+                                                              IsChecked="{Binding ShowWindowOnManualLaunch}"
+                                                              VerticalAlignment="Center" Margin="12,0,0,0" />
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="点击程序时显示界面" FontSize="13" FontWeight="Medium" />
+                                                        <TextBlock Text="手动打开程序时弹出主界面（即使已在托盘运行）；开机自启仍保持托盘静默"
+                                                                   FontSize="11.5" Foreground="{DynamicResource TextMuted}"
+                                                                   TextWrapping="Wrap" Margin="0,3,0,0" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </ctrl:AnimatedDrawer>
                                     </StackPanel>
                                 </Border>
 

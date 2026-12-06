@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Xml.Linq;
+using HarnessProxy;
 using HarnessProxy.Controls;
 using HarnessProxy.Core;
 using HarnessProxy.ViewModels;
@@ -888,7 +889,76 @@ await Test("Motion.PingBadgeState safely handles frozen ScaleTransform and Items
     toggle.ApplyTemplate();
     toggle.IsChecked = false;
     toggle.IsChecked = true;
+
+    // 验证 Loaded 状态下 PingBadgeState 从 testing 切换到 good 时会清理圆点 Fill 本地值
+    var dot = new System.Windows.Shapes.Ellipse { Width = 9, Height = 9 };
+    var dotBadge = new Border { Child = dot };
+    var hostWin = new Window
+    {
+        Width = 100,
+        Height = 60,
+        Left = -10000,
+        Top = -10000,
+        ShowInTaskbar = false,
+        ShowActivated = false,
+        WindowStyle = WindowStyle.None,
+        AllowsTransparency = true,
+        Background = Brushes.Transparent,
+        Content = dotBadge
+    };
+    Exception? dotEx = null;
+    var frame = new System.Windows.Threading.DispatcherFrame();
+    dotBadge.Loaded += (_, _) =>
+    {
+        try
+        {
+            Motion.SetPingBadgeState(dotBadge, "testing");
+            Assert(dot.ReadLocalValue(System.Windows.Shapes.Shape.FillProperty) != DependencyProperty.UnsetValue, "Testing state should apply breathing brush on Ellipse");
+            Motion.SetPingBadgeState(dotBadge, "good");
+            Assert(dot.ReadLocalValue(System.Windows.Shapes.Shape.FillProperty) == DependencyProperty.UnsetValue, "Result state should clear local Fill on Ellipse");
+        }
+        catch (Exception ex)
+        {
+            dotEx = ex;
+        }
+        finally
+        {
+            frame.Continue = false;
+        }
+    };
+    hostWin.Show();
+    try
+    {
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+        if (dotEx is not null)
+            throw new Exception(dotEx.Message, dotEx);
+    }
+    finally
+    {
+        hostWin.Close();
+    }
 }));
+
+await Test("App startup and manual reopen rules respect StartMinimized and ShowWindowOnManualLaunch", () =>
+{
+    // 未勾选启动最小化时，始终显示界面
+    Assert(App.ShouldShowWindowOnStartup(startMinimized: false, showWindowOnManualLaunch: false, isAutoStart: false), "Non-minimized manual launch should show");
+    Assert(App.ShouldShowWindowOnStartup(startMinimized: false, showWindowOnManualLaunch: false, isAutoStart: true), "Non-minimized autostart should show");
+
+    // 勾选启动最小化时，开机自启始终保持托盘静默
+    Assert(!App.ShouldShowWindowOnStartup(startMinimized: true, showWindowOnManualLaunch: true, isAutoStart: true), "Autostart with StartMinimized should stay in tray");
+    Assert(!App.ShouldShowWindowOnStartup(startMinimized: true, showWindowOnManualLaunch: false, isAutoStart: true), "Autostart with StartMinimized should stay in tray");
+
+    // 勾选启动最小化时，手动打开程序取决于 ShowWindowOnManualLaunch
+    Assert(App.ShouldShowWindowOnStartup(startMinimized: true, showWindowOnManualLaunch: true, isAutoStart: false), "Manual cold launch with ShowWindowOnManualLaunch=true should show");
+    Assert(!App.ShouldShowWindowOnStartup(startMinimized: true, showWindowOnManualLaunch: false, isAutoStart: false), "Manual cold launch with ShowWindowOnManualLaunch=false should stay in tray");
+
+    // 已在托盘运行且手动再次打开程序时的唤醒判断
+    Assert(App.ShouldShowWindowOnManualReopen(startMinimized: false, showWindowOnManualLaunch: false), "Reopen when StartMinimized=false should show");
+    Assert(App.ShouldShowWindowOnManualReopen(startMinimized: true, showWindowOnManualLaunch: true), "Reopen when ShowWindowOnManualLaunch=true should show");
+    Assert(!App.ShouldShowWindowOnManualReopen(startMinimized: true, showWindowOnManualLaunch: false), "Reopen when StartMinimized=true and ShowWindowOnManualLaunch=false should stay in tray");
+    return Task.CompletedTask;
+});
 
 Console.WriteLine($"\nResult: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

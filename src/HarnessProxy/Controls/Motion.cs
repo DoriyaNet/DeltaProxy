@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 
 namespace HarnessProxy.Controls;
@@ -97,6 +98,12 @@ public static class Motion
     {
         if (state.Hooked) return;
         state.Hooked = true;
+
+        if (fe.IsLoaded)
+        {
+            state.HasLoaded = true;
+            state.LastDataContext = fe.DataContext;
+        }
 
         fe.Loaded += (_, _) =>
         {
@@ -359,6 +366,7 @@ public static class Motion
         public object? LastDataContext;
         public int AnimSeq;
         public ScaleTransform? Scale;
+        public Ellipse? BreathDot;
     }
 
     private static PingBadgeBehaviorState GetOrCreatePingBadgeState(FrameworkElement fe)
@@ -409,6 +417,12 @@ public static class Motion
         if (state.Hooked) return;
         state.Hooked = true;
 
+        if (fe.IsLoaded)
+        {
+            state.HasLoaded = true;
+            state.LastDataContext = fe.DataContext;
+        }
+
         fe.Loaded += (_, _) =>
         {
             state.HasLoaded = true;
@@ -448,7 +462,33 @@ public static class Motion
         st.ScaleX = 1.0;
         st.ScaleY = 1.0;
         fe.Opacity = 1.0;
+
+        if (state.BreathDot is { } dot)
+        {
+            if (dot.Fill is SolidColorBrush scb && !scb.IsFrozen)
+                scb.BeginAnimation(SolidColorBrush.ColorProperty, null);
+            dot.ClearValue(Shape.FillProperty);
+            state.BreathDot = null;
+        }
     }
+
+    private static T? FindFirstVisualChild<T>(DependencyObject root) where T : DependencyObject
+    {
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match)
+                return match;
+            var nested = FindFirstVisualChild<T>(child);
+            if (nested is not null)
+                return nested;
+        }
+        return null;
+    }
+
+    private static bool IsDarkThemeActive(FrameworkElement fe) =>
+        fe.TryFindResource("WindowBg") is SolidColorBrush bg && bg.Color.A > 0 && bg.Color.R < 32;
 
     private static void OnPingBadgeStateChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -475,32 +515,51 @@ public static class Motion
             if (!fe.IsLoaded || !state.HasLoaded)
                 return;
 
-            var pulseEase = new SineEase { EasingMode = EasingMode.EaseInOut };
-            var pulseDur = TimeSpan.FromMilliseconds(550);
-            var stPulse = EnsureScaleTransform(fe, state);
+            var breathEase = new SineEase { EasingMode = EasingMode.EaseInOut };
+            var breathDur = TimeSpan.FromMilliseconds(850);
+            var stBreath = EnsureScaleTransform(fe, state);
 
-            var pulseOpacity = new DoubleAnimation(1.0, 0.20, pulseDur)
+            var breathOpacity = new DoubleAnimation(0.38, 1.0, breathDur)
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = pulseEase
+                EasingFunction = breathEase
             };
-            var pulseScaleX = new DoubleAnimation(1.0, 0.84, pulseDur)
+            var breathScaleX = new DoubleAnimation(0.72, 1.18, breathDur)
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = pulseEase
+                EasingFunction = breathEase
             };
-            var pulseScaleY = new DoubleAnimation(1.0, 0.84, pulseDur)
+            var breathScaleY = new DoubleAnimation(0.72, 1.18, breathDur)
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = pulseEase
+                EasingFunction = breathEase
             };
 
-            fe.BeginAnimation(UIElement.OpacityProperty, pulseOpacity);
-            stPulse.BeginAnimation(ScaleTransform.ScaleXProperty, pulseScaleX);
-            stPulse.BeginAnimation(ScaleTransform.ScaleYProperty, pulseScaleY);
+            fe.BeginAnimation(UIElement.OpacityProperty, breathOpacity);
+            stBreath.BeginAnimation(ScaleTransform.ScaleXProperty, breathScaleX);
+            stBreath.BeginAnimation(ScaleTransform.ScaleYProperty, breathScaleY);
+
+            var dot = FindFirstVisualChild<Ellipse>(fe);
+            if (dot is not null)
+            {
+                bool isDark = IsDarkThemeActive(fe);
+                var lowColor = isDark ? Color.FromRgb(0x4B, 0x4B, 0x52) : Color.FromRgb(0xC4, 0xC4, 0xCC);
+                var highColor = isDark ? Color.FromRgb(0xD4, 0xD4, 0xD8) : Color.FromRgb(0x4A, 0x4A, 0x52);
+                var brush = new SolidColorBrush(lowColor);
+                dot.Fill = brush;
+                state.BreathDot = dot;
+
+                var colorAnim = new ColorAnimation(lowColor, highColor, breathDur)
+                {
+                    AutoReverse = true,
+                    RepeatBehavior = RepeatBehavior.Forever,
+                    EasingFunction = breathEase
+                };
+                brush.BeginAnimation(SolidColorBrush.ColorProperty, colorAnim);
+            }
             return;
         }
 
@@ -586,6 +645,12 @@ public static class Motion
 
         var state = new ToggleBehaviorState { Hooked = true };
         tb.SetValue(ToggleStateProperty, state);
+
+        if (tb.IsLoaded)
+        {
+            state.HasLoaded = true;
+            state.LastDataContext = tb.DataContext;
+        }
 
         tb.Loaded += (_, _) =>
         {
