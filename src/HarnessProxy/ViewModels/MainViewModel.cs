@@ -78,6 +78,7 @@ public sealed class DomainServiceViewModel : ObservableObject
 {
     private readonly MainViewModel _owner;
     private bool _isExpanded;
+    private bool _isVisibleInCategory = true;
     private HashSet<string> _lastEnabledGroupIds;
     private ServicePingState _pingState = ServicePingState.None;
     private long? _pingMs;
@@ -130,6 +131,12 @@ public sealed class DomainServiceViewModel : ObservableObject
     {
         get => _isExpanded;
         set => Set(ref _isExpanded, value);
+    }
+
+    public bool IsVisibleInCategory
+    {
+        get => _isVisibleInCategory;
+        internal set => Set(ref _isVisibleInCategory, value);
     }
 
     public bool IsEnabled
@@ -241,7 +248,7 @@ public sealed class DomainServiceViewModel : ObservableObject
     public void SetPingTesting(string host)
     {
         PingMs = null;
-        PingText = "测速…";
+        PingText = "";
         PingDetail = $"正在通过代理测试 {host} …";
         PingState = ServicePingState.Testing;
     }
@@ -470,8 +477,18 @@ public sealed class MainViewModel : ObservableObject
         set
         {
             if (Set(ref _selectedCategory, value))
+            {
+                UpdateCategoryVisibility();
                 OnPropertyChanged(nameof(FilteredServices));
+            }
         }
+    }
+
+    private void UpdateCategoryVisibility()
+    {
+        bool showAll = string.Equals(_selectedCategory, "all", StringComparison.OrdinalIgnoreCase);
+        foreach (var s in Services)
+            s.IsVisibleInCategory = showAll || string.Equals(s.CategoryId, _selectedCategory, StringComparison.OrdinalIgnoreCase);
     }
 
     public ObservableCollection<DomainServiceViewModel> Services { get; } = new();
@@ -1121,7 +1138,7 @@ public sealed class MainViewModel : ObservableObject
         if (!string.IsNullOrEmpty(customHost))
         {
             CustomPingMs = null;
-            CustomPingText = "测速…";
+            CustomPingText = "";
             CustomPingDetail = $"正在通过代理测试 {customHost} …";
             CustomPingState = ServicePingState.Testing;
         }
@@ -1332,6 +1349,7 @@ public sealed class MainViewModel : ObservableObject
         var svm = new DomainServiceViewModel(this, svcDef, childVms, isRemovable, sourceTag);
         foreach (var gvm in childVms) gvm.Service = svm;
         Services.Add(svm);
+        UpdateCategoryVisibility();
     }
 
     private bool IsServiceIdAdded(string serviceId) =>
@@ -1554,6 +1572,7 @@ public sealed class MainViewModel : ObservableObject
         _config.UserServices.Add(cfg);
         AddServiceDefinition(cfg.ToDefinition(), isRemovable: true, sourceTag: cfg.SourceTag);
 
+        UpdateCategoryVisibility();
         OnPropertyChanged(nameof(FilteredServices));
         RefreshCatalogAddedStates();
         OnGroupsChanged();

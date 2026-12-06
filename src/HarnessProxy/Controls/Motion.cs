@@ -475,12 +475,32 @@ public static class Motion
             if (!fe.IsLoaded || !state.HasLoaded)
                 return;
 
-            var pulseAnim = new DoubleAnimation(1.0, 0.45, TimeSpan.FromMilliseconds(650))
+            var pulseEase = new SineEase { EasingMode = EasingMode.EaseInOut };
+            var pulseDur = TimeSpan.FromMilliseconds(550);
+            var stPulse = EnsureScaleTransform(fe, state);
+
+            var pulseOpacity = new DoubleAnimation(1.0, 0.20, pulseDur)
             {
                 AutoReverse = true,
-                RepeatBehavior = RepeatBehavior.Forever
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = pulseEase
             };
-            fe.BeginAnimation(UIElement.OpacityProperty, pulseAnim);
+            var pulseScaleX = new DoubleAnimation(1.0, 0.84, pulseDur)
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = pulseEase
+            };
+            var pulseScaleY = new DoubleAnimation(1.0, 0.84, pulseDur)
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = pulseEase
+            };
+
+            fe.BeginAnimation(UIElement.OpacityProperty, pulseOpacity);
+            stPulse.BeginAnimation(ScaleTransform.ScaleXProperty, pulseScaleX);
+            stPulse.BeginAnimation(ScaleTransform.ScaleYProperty, pulseScaleY);
             return;
         }
 
@@ -526,6 +546,164 @@ public static class Motion
         fe.BeginAnimation(UIElement.OpacityProperty, opacityAnim);
         st.BeginAnimation(ScaleTransform.ScaleXProperty, scaleXAnim);
         st.BeginAnimation(ScaleTransform.ScaleYProperty, scaleYAnim);
+    }
+
+    #endregion
+
+    #region AnimatedToggle
+
+    public static readonly DependencyProperty AnimatedToggleProperty =
+        DependencyProperty.RegisterAttached(
+            "AnimatedToggle",
+            typeof(bool),
+            typeof(Motion),
+            new PropertyMetadata(false, OnAnimatedToggleChanged));
+
+    private static readonly DependencyProperty ToggleStateProperty =
+        DependencyProperty.RegisterAttached(
+            "ToggleState",
+            typeof(ToggleBehaviorState),
+            typeof(Motion),
+            new PropertyMetadata(null));
+
+    public static bool GetAnimatedToggle(DependencyObject obj) => (bool)obj.GetValue(AnimatedToggleProperty);
+    public static void SetAnimatedToggle(DependencyObject obj, bool value) => obj.SetValue(AnimatedToggleProperty, value);
+
+    private sealed class ToggleBehaviorState
+    {
+        public bool Hooked;
+        public bool HasLoaded;
+        public bool SuppressForContextSwitch;
+        public object? LastDataContext;
+        public int AnimSeq;
+    }
+
+    private static void OnAnimatedToggleChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not ToggleButton tb || e.NewValue is not true) return;
+        if (tb.GetValue(ToggleStateProperty) is ToggleBehaviorState existing && existing.Hooked)
+            return;
+
+        var state = new ToggleBehaviorState { Hooked = true };
+        tb.SetValue(ToggleStateProperty, state);
+
+        tb.Loaded += (_, _) =>
+        {
+            state.HasLoaded = true;
+            state.LastDataContext = tb.DataContext;
+            ApplyToggleState(tb, state, tb.IsChecked == true, animate: false);
+        };
+
+        tb.Unloaded += (_, _) =>
+        {
+            state.HasLoaded = false;
+            state.AnimSeq++;
+            StopToggleAnimations(tb);
+        };
+
+        tb.DataContextChanged += (_, args) =>
+        {
+            if (!ReferenceEquals(args.OldValue, args.NewValue))
+            {
+                state.SuppressForContextSwitch = true;
+                state.LastDataContext = args.NewValue;
+                ApplyToggleState(tb, state, tb.IsChecked == true, animate: false);
+                tb.Dispatcher.BeginInvoke(() =>
+                {
+                    state.SuppressForContextSwitch = false;
+                    state.LastDataContext = tb.DataContext;
+                }, DispatcherPriority.DataBind);
+            }
+        };
+
+        tb.Checked += (_, _) => OnToggleCheckedChanged(tb, state, isChecked: true);
+        tb.Unchecked += (_, _) => OnToggleCheckedChanged(tb, state, isChecked: false);
+    }
+
+    private static void OnToggleCheckedChanged(ToggleButton tb, ToggleBehaviorState state, bool isChecked)
+    {
+        bool animate = tb.IsLoaded &&
+                       state.HasLoaded &&
+                       !state.SuppressForContextSwitch &&
+                       ReferenceEquals(tb.DataContext, state.LastDataContext);
+        ApplyToggleState(tb, state, isChecked, animate);
+    }
+
+    private static (Border? TrackOn, TranslateTransform? KnobTranslate) ResolveToggleParts(ToggleButton tb)
+    {
+        if (tb.Template is null) return (null, null);
+        tb.ApplyTemplate();
+        var trackOn = tb.Template.FindName("trackOn", tb) as Border;
+        var tt = tb.Template.FindName("tt", tb) as TranslateTransform;
+        if (tt is not null && tt.IsFrozen)
+            tt = null;
+        return (trackOn, tt);
+    }
+
+    private static void StopToggleAnimations(ToggleButton tb)
+    {
+        var (trackOn, tt) = ResolveToggleParts(tb);
+        trackOn?.BeginAnimation(UIElement.OpacityProperty, null);
+        tt?.BeginAnimation(TranslateTransform.XProperty, null);
+    }
+
+    private static void ApplyToggleState(ToggleButton tb, ToggleBehaviorState state, bool isChecked, bool animate)
+    {
+        int seq = ++state.AnimSeq;
+        var (trackOn, tt) = ResolveToggleParts(tb);
+        double targetX = isChecked ? 16.0 : 0.0;
+        double targetOpacity = isChecked ? 1.0 : 0.0;
+
+        if (trackOn is null && tt is null)
+            return;
+
+        if (!animate)
+        {
+            if (trackOn is not null)
+            {
+                trackOn.BeginAnimation(UIElement.OpacityProperty, null);
+                trackOn.Opacity = targetOpacity;
+            }
+            if (tt is not null)
+            {
+                tt.BeginAnimation(TranslateTransform.XProperty, null);
+                tt.X = targetX;
+            }
+            return;
+        }
+
+        if (trackOn is not null)
+        {
+            double curOpacity = trackOn.Opacity;
+            trackOn.BeginAnimation(UIElement.OpacityProperty, null);
+            trackOn.Opacity = curOpacity;
+            var opAnim = new DoubleAnimation(curOpacity, targetOpacity, TimeSpan.FromMilliseconds(160));
+            opAnim.Completed += (_, _) =>
+            {
+                if (state.AnimSeq != seq) return;
+                trackOn.BeginAnimation(UIElement.OpacityProperty, null);
+                trackOn.Opacity = tb.IsChecked == true ? 1.0 : 0.0;
+            };
+            trackOn.BeginAnimation(UIElement.OpacityProperty, opAnim);
+        }
+
+        if (tt is not null)
+        {
+            double curX = tt.X;
+            tt.BeginAnimation(TranslateTransform.XProperty, null);
+            tt.X = curX;
+            var moveAnim = new DoubleAnimation(curX, targetX, TimeSpan.FromMilliseconds(180))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            moveAnim.Completed += (_, _) =>
+            {
+                if (state.AnimSeq != seq) return;
+                tt.BeginAnimation(TranslateTransform.XProperty, null);
+                tt.X = tb.IsChecked == true ? 16.0 : 0.0;
+            };
+            tt.BeginAnimation(TranslateTransform.XProperty, moveAnim);
+        }
     }
 
     #endregion

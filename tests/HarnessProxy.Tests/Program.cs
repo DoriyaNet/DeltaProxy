@@ -802,7 +802,11 @@ await Test("DomainServiceViewModel PickProbeHost and Ping state transitions work
     Assert(svc.PickProbeHost() == fallbackHost, $"Expected fallback {fallbackHost}, got {svc.PickProbeHost()}");
 
     svc.SetPingTesting(fallbackHost);
-    Assert(svc.HasPingBadge && svc.PingState == ServicePingState.Testing && svc.PingLevel == "testing" && svc.PingText == "测速…", "Testing state mismatch");
+    Assert(svc.HasPingBadge && svc.PingState == ServicePingState.Testing && svc.PingLevel == "testing" && svc.PingText == "", "Testing state mismatch");
+
+    Assert(svc.IsVisibleInCategory, "Service should default to visible in category");
+    svc.IsVisibleInCategory = false;
+    Assert(!svc.IsVisibleInCategory, "Service category visibility toggle failed");
 
     svc.SetPingSuccess(fallbackHost, 120, "OK");
     Assert(svc.PingState == ServicePingState.Success && svc.PingLevel == "good" && svc.PingText == "120 ms", "Good latency state mismatch");
@@ -873,6 +877,17 @@ await Test("Motion.PingBadgeState safely handles frozen ScaleTransform and Items
     ic.Arrange(new Rect(0, 0, 600, 800));
     ic.UpdateLayout();
     Assert(ic.DesiredSize.Height > 0, $"Expected non-zero ItemsControl height after category switch, got {ic.DesiredSize.Height}");
+
+    // 验证 ToggleSwitch + Motion.AnimatedToggle 样式应用与开关切换无异常
+    var theme = new ResourceDictionary { Source = new Uri("pack://application:,,,/HarnessProxy;component/Themes/Theme.xaml", UriKind.Absolute) };
+    var toggle = new CheckBox
+    {
+        Style = (Style)theme["ToggleSwitch"],
+        IsChecked = true
+    };
+    toggle.ApplyTemplate();
+    toggle.IsChecked = false;
+    toggle.IsChecked = true;
 }));
 
 Console.WriteLine($"\nResult: {passed} passed, {failed} failed.");

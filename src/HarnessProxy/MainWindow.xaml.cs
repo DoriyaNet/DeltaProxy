@@ -1,9 +1,11 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 using HarnessProxy.Themes;
@@ -18,6 +20,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, RadioButton> _navButtons;
     private string _currentPageKey;
     private int _pageAnimSeq;
+    private int _themeAnimSeq;
     private bool _navIndicatorInitialized;
     private bool _isCatalogTagsOpen;
     private int _catalogDrawerAnimSeq;
@@ -123,9 +126,6 @@ public partial class MainWindow : Window
                     SetCatalogTagsOpen(false, animate: false);
                 break;
             }
-            case nameof(MainViewModel.SelectedCategory):
-                AnimateServicesList();
-                break;
             case nameof(MainViewModel.Theme):
                 AnimateThemeSwitch();
                 break;
@@ -381,45 +381,55 @@ public partial class MainWindow : Window
         WindowContentScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleYAnim);
     }
 
-    private void AnimateServicesList()
+    private void ServiceHeader_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (!IsLoaded || PageHome.Visibility != Visibility.Visible)
+        if (sender is not FrameworkElement fe || fe.DataContext is not DomainServiceViewModel svc)
+            return;
+        if (IsInsideInteractiveControl(e.OriginalSource as DependencyObject, fe))
             return;
 
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        svc.IsExpanded = !svc.IsExpanded;
+        e.Handled = true;
+    }
 
-        ServicesListHost.BeginAnimation(OpacityProperty, null);
-        ServicesListTranslate.BeginAnimation(TranslateTransform.YProperty, null);
-        ServicesListHost.Opacity = 0.25;
-        ServicesListTranslate.Y = 8;
+    private void GroupHeader_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement fe || fe.DataContext is not DomainGroupViewModel grp)
+            return;
+        if (IsInsideInteractiveControl(e.OriginalSource as DependencyObject, fe))
+            return;
 
-        var fadeAnim = new DoubleAnimation(0.25, 1.0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease };
-        fadeAnim.Completed += (_, _) =>
+        grp.IsExpanded = !grp.IsExpanded;
+        e.Handled = true;
+    }
+
+    private static bool IsInsideInteractiveControl(DependencyObject? source, DependencyObject stopAt)
+    {
+        var current = source;
+        while (current is not null && !ReferenceEquals(current, stopAt))
         {
-            ServicesListHost.BeginAnimation(OpacityProperty, null);
-            ServicesListHost.Opacity = 1.0;
-        };
+            if (current is ButtonBase or TextBoxBase)
+                return true;
 
-        var slideAnim = new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease };
-        slideAnim.Completed += (_, _) =>
-        {
-            ServicesListTranslate.BeginAnimation(TranslateTransform.YProperty, null);
-            ServicesListTranslate.Y = 0;
-        };
-
-        ServicesListHost.BeginAnimation(OpacityProperty, fadeAnim);
-        ServicesListTranslate.BeginAnimation(TranslateTransform.YProperty, slideAnim);
+            current = current is Visual or Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+        return false;
     }
 
     private void AnimateThemeSwitch()
     {
         if (!IsLoaded) return;
 
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        int seq = ++_themeAnimSeq;
+        bool toDark = _vm.IsDarkTheme;
+        bool oldWasDark = !toDark;
 
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         ThemeToggleRotate.BeginAnimation(RotateTransform.AngleProperty, null);
         ThemeToggleRotate.Angle = -120;
-        var spinAnim = new DoubleAnimation(-120, 0, TimeSpan.FromMilliseconds(280)) { EasingFunction = ease };
+        var spinAnim = new DoubleAnimation(-120, 0, TimeSpan.FromMilliseconds(320)) { EasingFunction = ease };
         spinAnim.Completed += (_, _) =>
         {
             ThemeToggleRotate.BeginAnimation(RotateTransform.AngleProperty, null);
@@ -427,15 +437,66 @@ public partial class MainWindow : Window
         };
         ThemeToggleRotate.BeginAnimation(RotateTransform.AngleProperty, spinAnim);
 
-        PageHost.BeginAnimation(OpacityProperty, null);
-        PageHost.Opacity = 0.78;
-        var fadeAnim = new DoubleAnimation(0.78, 1.0, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease };
-        fadeAnim.Completed += (_, _) =>
+        double width = RootBorder.ActualWidth;
+        double height = RootBorder.ActualHeight;
+        if (width <= 1 || height <= 1)
+            return;
+
+        // 此时 PropertyChanged(Theme) 先于 ThemeManager.ApplyPalette 触发，RootBorder 仍呈现旧主题
+        ThemeTransitionOverlay.Visibility = Visibility.Collapsed;
+        ThemeTransitionOverlay.OpacityMask = null;
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        int pixelW = Math.Max(1, (int)Math.Ceiling(width * dpi.DpiScaleX));
+        int pixelH = Math.Max(1, (int)Math.Ceiling(height * dpi.DpiScaleY));
+
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
         {
-            PageHost.BeginAnimation(OpacityProperty, null);
-            PageHost.Opacity = 1.0;
-        };
-        PageHost.BeginAnimation(OpacityProperty, fadeAnim);
+            var backdropColor = oldWasDark ? Colors.Black : Color.FromRgb(0xEE, 0xF1, 0xF6);
+            var backdropBrush = new SolidColorBrush(backdropColor);
+            backdropBrush.Freeze();
+            dc.DrawRectangle(backdropBrush, null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(new VisualBrush(RootBorder), null, new Rect(0, 0, width, height));
+        }
+
+        var rtb = new RenderTargetBitmap(pixelW, pixelH, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        rtb.Render(dv);
+        rtb.Freeze();
+
+        ThemeTransitionOverlay.Source = rtb;
+        ThemeTransitionOverlay.Visibility = Visibility.Visible;
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_themeAnimSeq != seq) return;
+
+            var clearStop = new GradientStop(Colors.Transparent, -0.09);
+            var solidStop = new GradientStop(Colors.Black, 0.0);
+            var mask = new LinearGradientBrush
+            {
+                StartPoint = toDark ? new Point(0, 1) : new Point(1, 0),
+                EndPoint = toDark ? new Point(1, 0) : new Point(0, 1),
+                GradientStops = { clearStop, solidStop }
+            };
+            ThemeTransitionOverlay.OpacityMask = mask;
+
+            var sweepEase = new CubicEase { EasingMode = EasingMode.EaseInOut };
+            var duration = TimeSpan.FromMilliseconds(420);
+
+            var clearAnim = new DoubleAnimation(-0.09, 1.0, duration) { EasingFunction = sweepEase };
+            var solidAnim = new DoubleAnimation(0.0, 1.09, duration) { EasingFunction = sweepEase };
+            solidAnim.Completed += (_, _) =>
+            {
+                if (_themeAnimSeq != seq) return;
+                ThemeTransitionOverlay.Visibility = Visibility.Collapsed;
+                ThemeTransitionOverlay.Source = null;
+                ThemeTransitionOverlay.OpacityMask = null;
+            };
+
+            clearStop.BeginAnimation(GradientStop.OffsetProperty, clearAnim);
+            solidStop.BeginAnimation(GradientStop.OffsetProperty, solidAnim);
+        }, DispatcherPriority.Render);
     }
 
     private void AnimateCatalogResults()

@@ -412,17 +412,30 @@
                                 </Border>
 
                                 <!-- 三级树状服务卡片列表（一级服务 -> 二级子项 -> 三级域名） -->
-                                <Grid x:Name="ServicesListHost">
-                                    <Grid.RenderTransform>
-                                        <TranslateTransform x:Name="ServicesListTranslate" Y="0" />
-                                    </Grid.RenderTransform>
-                                    <ItemsControl ItemsSource="{Binding FilteredServices}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate DataType="{x:Type vm:DomainServiceViewModel}">
+                                <ItemsControl ItemsSource="{Binding Services}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:DomainServiceViewModel}">
+                                            <ctrl:AnimatedDrawer IsOpen="{Binding IsVisibleInCategory}" SlideDistance="6"
+                                                                 OpenDurationMs="210" CloseDurationMs="170">
                                                 <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,10">
                                                     <StackPanel>
-                                                        <!-- 一级：平台服务头 -->
-                                                        <Border Padding="16,13" Background="Transparent">
+                                                        <!-- 一级：平台服务头（整行点击可展开/收起） -->
+                                                        <Border Padding="16,13" Cursor="Hand"
+                                                                MouseLeftButtonUp="ServiceHeader_MouseLeftButtonUp">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background" Value="Transparent" />
+                                                                    <Setter Property="CornerRadius" Value="10" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                                            <Setter Property="CornerRadius" Value="10,10,0,0" />
+                                                                        </DataTrigger>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBg}" />
+                                                                        </Trigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
                                                             <Grid>
                                                                 <Grid.ColumnDefinitions>
                                                                     <ColumnDefinition Width="Auto" />
@@ -483,7 +496,7 @@
                                                                         <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="10.5"
                                                                                    ctrl:Motion.RotateWhenTrue="{Binding IsExpanded}" />
                                                                     </Button>
-                                                                    <Border Margin="0,0,10,0" CornerRadius="10" Padding="7,2" BorderThickness="1"
+                                                                    <Border Margin="0,0,10,0" CornerRadius="10" BorderThickness="1"
                                                                             VerticalAlignment="Center" SnapsToDevicePixels="True"
                                                                             ToolTip="{Binding PingDetail}"
                                                                             ctrl:Motion.PingBadgeState="{Binding PingLevel}"
@@ -492,7 +505,13 @@
                                                                             <Style TargetType="Border">
                                                                                 <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
                                                                                 <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
+                                                                                <Setter Property="Padding" Value="7,2" />
                                                                                 <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding PingLevel}" Value="testing">
+                                                                                        <Setter Property="Background" Value="Transparent" />
+                                                                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                                                                        <Setter Property="Padding" Value="4,2" />
+                                                                                    </DataTrigger>
                                                                                     <DataTrigger Binding="{Binding PingLevel}" Value="good">
                                                                                         <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
                                                                                         <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
@@ -509,11 +528,18 @@
                                                                             </Style>
                                                                         </Border.Style>
                                                                         <StackPanel Orientation="Horizontal">
-                                                                            <Ellipse Width="5" Height="5" VerticalAlignment="Center">
+                                                                            <Ellipse VerticalAlignment="Center">
                                                                                 <Ellipse.Style>
                                                                                     <Style TargetType="Ellipse">
+                                                                                        <Setter Property="Width" Value="5" />
+                                                                                        <Setter Property="Height" Value="5" />
                                                                                         <Setter Property="Fill" Value="{DynamicResource TextMuted}" />
                                                                                         <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding PingLevel}" Value="testing">
+                                                                                                <Setter Property="Width" Value="9" />
+                                                                                                <Setter Property="Height" Value="9" />
+                                                                                                <Setter Property="Fill" Value="{DynamicResource TextSecondary}" />
+                                                                                            </DataTrigger>
                                                                                             <DataTrigger Binding="{Binding PingLevel}" Value="good">
                                                                                                 <Setter Property="Fill" Value="{DynamicResource Success}" />
                                                                                             </DataTrigger>
@@ -533,6 +559,9 @@
                                                                                     <Style TargetType="TextBlock">
                                                                                         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
                                                                                         <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding PingLevel}" Value="testing">
+                                                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                                            </DataTrigger>
                                                                                             <DataTrigger Binding="{Binding PingLevel}" Value="good">
                                                                                                 <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
                                                                                             </DataTrigger>
@@ -578,7 +607,8 @@
                                                                         <DataTemplate DataType="{x:Type vm:DomainGroupViewModel}">
                                                                             <Border Style="{StaticResource RuleRowBorder}" Padding="24,10,16,10">
                                                                                 <StackPanel>
-                                                                                    <Grid>
+                                                                                    <Grid Background="Transparent" Cursor="Hand"
+                                                                                          MouseLeftButtonUp="GroupHeader_MouseLeftButtonUp">
                                                                                         <Grid.ColumnDefinitions>
                                                                                             <ColumnDefinition Width="24" />
                                                                                             <ColumnDefinition Width="*" />
@@ -652,10 +682,10 @@
                                                         </ctrl:AnimatedDrawer>
                                                     </StackPanel>
                                                 </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </Grid>
+                                            </ctrl:AnimatedDrawer>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
 
                                 <!-- 自定义域名卡片 -->
                                 <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,4">
@@ -681,7 +711,7 @@
                                             <TextBlock Grid.Column="1" Text="自定义域名" FontSize="13.5" FontWeight="Medium"
                                                        Margin="4,0,12,0" VerticalAlignment="Center" />
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Border Margin="0,0,10,0" CornerRadius="10" Padding="7,2" BorderThickness="1"
+                                                <Border Margin="0,0,10,0" CornerRadius="10" BorderThickness="1"
                                                         VerticalAlignment="Center" SnapsToDevicePixels="True"
                                                         ToolTip="{Binding CustomPingDetail}"
                                                         ctrl:Motion.PingBadgeState="{Binding CustomPingLevel}"
@@ -690,7 +720,13 @@
                                                         <Style TargetType="Border">
                                                             <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
                                                             <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
+                                                            <Setter Property="Padding" Value="7,2" />
                                                             <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding CustomPingLevel}" Value="testing">
+                                                                    <Setter Property="Background" Value="Transparent" />
+                                                                    <Setter Property="BorderBrush" Value="Transparent" />
+                                                                    <Setter Property="Padding" Value="4,2" />
+                                                                </DataTrigger>
                                                                 <DataTrigger Binding="{Binding CustomPingLevel}" Value="good">
                                                                     <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
                                                                     <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
@@ -707,11 +743,18 @@
                                                         </Style>
                                                     </Border.Style>
                                                     <StackPanel Orientation="Horizontal">
-                                                        <Ellipse Width="5" Height="5" VerticalAlignment="Center">
+                                                        <Ellipse VerticalAlignment="Center">
                                                             <Ellipse.Style>
                                                                 <Style TargetType="Ellipse">
+                                                                    <Setter Property="Width" Value="5" />
+                                                                    <Setter Property="Height" Value="5" />
                                                                     <Setter Property="Fill" Value="{DynamicResource TextMuted}" />
                                                                     <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding CustomPingLevel}" Value="testing">
+                                                                            <Setter Property="Width" Value="9" />
+                                                                            <Setter Property="Height" Value="9" />
+                                                                            <Setter Property="Fill" Value="{DynamicResource TextSecondary}" />
+                                                                        </DataTrigger>
                                                                         <DataTrigger Binding="{Binding CustomPingLevel}" Value="good">
                                                                             <Setter Property="Fill" Value="{DynamicResource Success}" />
                                                                         </DataTrigger>
@@ -731,6 +774,9 @@
                                                                 <Style TargetType="TextBlock">
                                                                     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
                                                                     <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding CustomPingLevel}" Value="testing">
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                        </DataTrigger>
                                                                         <DataTrigger Binding="{Binding CustomPingLevel}" Value="good">
                                                                             <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
                                                                         </DataTrigger>
@@ -1510,6 +1556,10 @@
                     </Grid>
                 </Grid>
             </Grid>
+
+            <!-- 暗/亮主题切换对角线扫屏覆盖层 -->
+            <Image x:Name="ThemeTransitionOverlay" Stretch="Fill"
+                   IsHitTestVisible="False" Visibility="Collapsed" Panel.ZIndex="999" />
         </Grid>
     </Border>
 </Window>
