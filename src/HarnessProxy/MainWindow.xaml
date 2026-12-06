@@ -616,9 +616,16 @@
                         </ScrollViewer>
 
                         <!-- ========== 1.5 规则库（v2fly GeoSite 搜索与添加） ========== -->
-                        <ScrollViewer Style="{StaticResource PageScroll}"
-                                      Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=catalog}">
-                            <StackPanel>
+                        <Grid Margin="28,8,28,20"
+                              Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=catalog}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!-- 固定置顶头：标题、状态、搜索框、快捷添加 -->
+                            <StackPanel Grid.Row="0">
                                 <!-- 顶部标题与操作按钮 -->
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -635,7 +642,7 @@
                                 </DockPanel>
 
                                 <!-- 状态信息条 -->
-                                <Border Margin="0,14,0,0" CornerRadius="6" Padding="12,9" BorderThickness="1">
+                                <Border Margin="0,12,0,0" CornerRadius="6" Padding="12,8" BorderThickness="1">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
@@ -651,7 +658,7 @@
                                     <StackPanel>
                                         <TextBlock Text="{Binding CatalogStatusText}" FontSize="12.5" FontWeight="Medium"
                                                    Foreground="{DynamicResource TextPrimary}" />
-                                        <TextBlock Text="{Binding CatalogDetailText}" FontSize="11.5" Margin="0,3,0,0" TextWrapping="Wrap">
+                                        <TextBlock Text="{Binding CatalogDetailText}" FontSize="11.5" Margin="0,2,0,0" TextWrapping="Wrap">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
@@ -667,7 +674,7 @@
                                 </Border>
 
                                 <!-- 搜索框与快捷标签 -->
-                                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16">
+                                <Border Style="{StaticResource Card}" Margin="0,10,0,0" Padding="14,12">
                                     <StackPanel>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -684,7 +691,7 @@
                                                     Visibility="{Binding SearchQuery, Converter={StaticResource BoolVis}}" />
                                         </Grid>
 
-                                        <ItemsControl ItemsSource="{Binding QuickSearchTags}" Margin="0,10,0,0">
+                                        <ItemsControl ItemsSource="{Binding QuickSearchTags}" Margin="0,8,0,0">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
                                                     <WrapPanel />
@@ -692,7 +699,7 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Button Style="{StaticResource GhostButton}" Padding="8,3" Margin="0,0,6,6"
+                                                    <Button Style="{StaticResource GhostButton}" Padding="8,2.5" Margin="0,0,6,4"
                                                             Command="{Binding DataContext.ApplyQuickTagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                             CommandParameter="{Binding}">
                                                         <TextBlock Text="{Binding}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" />
@@ -702,7 +709,7 @@
                                         </ItemsControl>
 
                                         <TextBlock Text="{Binding SearchStatsText}" FontSize="11.5"
-                                                   Foreground="{DynamicResource TextMuted}" Margin="2,4,0,0" />
+                                                   Foreground="{DynamicResource TextMuted}" Margin="2,2,0,0" />
                                     </StackPanel>
                                 </Border>
 
@@ -720,12 +727,35 @@
                                         </StackPanel>
                                     </DockPanel>
                                 </Border>
+                            </StackPanel>
 
-                                <!-- 搜索结果列表 -->
-                                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="0"
-                                        Visibility="{Binding SearchResults.Count, Converter={StaticResource BoolVis}}">
-                                    <ItemsControl ItemsSource="{Binding SearchResults}">
-                                        <ItemsControl.ItemTemplate>
+                            <!-- 虚拟化搜索结果列表 -->
+                            <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,10,0,0" Padding="0">
+                                <Grid>
+                                    <ListBox ItemsSource="{Binding SearchResults}"
+                                             Background="Transparent" BorderThickness="0" Padding="0"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             ScrollViewer.CanContentScroll="True"
+                                             VirtualizingPanel.IsVirtualizing="True"
+                                             VirtualizingPanel.VirtualizationMode="Recycling"
+                                             VirtualizingPanel.ScrollUnit="Pixel"
+                                             Visibility="{Binding SearchResults.Count, Converter={StaticResource BoolVis}}">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                <Setter Property="Focusable" Value="False" />
+                                                <Setter Property="Padding" Value="0" />
+                                                <Setter Property="Margin" Value="0" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <ContentPresenter HorizontalAlignment="Stretch" />
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
                                             <DataTemplate DataType="{x:Type vm:CatalogSearchItemViewModel}">
                                                 <Border Style="{StaticResource RuleRowBorder}" Padding="16,12">
                                                     <StackPanel>
@@ -825,33 +855,30 @@
                                                     </StackPanel>
                                                 </Border>
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </Border>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
 
-                                <!-- 空搜索结果提示 -->
-                                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="24"
-                                        Visibility="{Binding SearchResults.Count, Converter={StaticResource InvBoolVis}}">
-                                    <StackPanel HorizontalAlignment="Center">
+                                    <!-- 空搜索结果提示 -->
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20"
+                                                Visibility="{Binding SearchResults.Count, Converter={StaticResource InvBoolVis}}">
                                         <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="24" Foreground="{DynamicResource TextMuted}" />
                                         <TextBlock Text="未找到匹配的规则集" FontSize="13.5" FontWeight="Medium" Margin="0,8,0,0" HorizontalAlignment="Center" />
                                         <TextBlock Text="可尝试输入英文服务名、中文别名，或点击右上角「更新 v2fly 规则库」获取 1,400+ 社区规则"
                                                    Style="{StaticResource SubText}" Margin="0,4,0,0" HorizontalAlignment="Center" />
                                     </StackPanel>
-                                </Border>
+                                </Grid>
+                            </Border>
 
-                                <!-- 规则库与 GeoIP 说明 -->
-                                <Border Style="{StaticResource SubtleCard}" Margin="0,12,0,0">
-                                    <TextBlock Style="{StaticResource SubText}" LineHeight="20">
-                                        <Run Text="说明：" FontWeight="Medium" Foreground="{DynamicResource TextPrimary}" />
-                                        规则库兼容
-                                        <Run FontFamily="{StaticResource MonoFont}" Text="v2fly/domain-list-community (dlc.dat / geosite.dat)" Foreground="{DynamicResource TextPrimary}" />
-                                        与单条文本规则；更新时会优先使用已配置的本地代理下载，并自动过滤广告（<Run FontFamily="{StaticResource MonoFont}" Text="@ads" Foreground="{DynamicResource TextPrimary}" />）及正则规则。
-                                        由于本工具基于系统 hosts 与本地 443/80 SNI 透明转发，仅支持基于域名的 GeoSite 规则；IP 段规则（GeoIP）需通过代理客户端的 TUN/路由分流模式生效。
-                                    </TextBlock>
-                                </Border>
-                            </StackPanel>
-                        </ScrollViewer>
+                            <!-- 底部规则库与 GeoIP 说明 -->
+                            <Border Grid.Row="2" Style="{StaticResource SubtleCard}" Margin="0,10,0,0" Padding="12,9">
+                                <TextBlock Style="{StaticResource SubText}" FontSize="11.5" LineHeight="18">
+                                    <Run Text="说明：" FontWeight="Medium" Foreground="{DynamicResource TextPrimary}" />
+                                    兼容
+                                    <Run FontFamily="{StaticResource MonoFont}" Text="v2fly (dlc.dat / geosite.dat)" Foreground="{DynamicResource TextPrimary}" />
+                                    与文本规则；仅支持基于域名的 GeoSite 规则（GeoIP 需代理客户端 TUN/路由模式）。
+                                </TextBlock>
+                            </Border>
+                        </Grid>
 
                         <!-- ========== 2. 代理设置 ========== -->
                         <ScrollViewer Style="{StaticResource PageScroll}"

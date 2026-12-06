@@ -308,12 +308,27 @@ public sealed class MainViewModel : ObservableObject
         AddQuickDomainServiceCommand = new RelayCommand(AddQuickDomainService);
         RemoveServiceCommand = new RelayCommand(p => { if (p is DomainServiceViewModel svc) RemoveService(svc); });
         ToggleCatalogItemExpandCommand = new RelayCommand(p => { if (p is CatalogSearchItemViewModel item) item.IsExpanded = !item.IsExpanded; });
-        ApplyQuickTagCommand = new RelayCommand(p => { if (p is string tag) SearchQuery = tag; });
-        ClearSearchCommand = new RelayCommand(() => SearchQuery = "");
+        ApplyQuickTagCommand = new RelayCommand(p =>
+        {
+            if (p is string tag)
+            {
+                _searchQuery = tag;
+                OnPropertyChanged(nameof(SearchQuery));
+                ScheduleCatalogSearch(immediate: true);
+            }
+        });
+        ClearSearchCommand = new RelayCommand(() =>
+        {
+            _searchQuery = "";
+            OnPropertyChanged(nameof(SearchQuery));
+            ScheduleCatalogSearch(immediate: true);
+        });
 
-        _geoSiteCatalog.LoadFromCacheOrBuiltIn();
+        _geoSiteCatalog.LoadBuiltIn();
         UpdateCatalogStatus();
-        RefreshCatalogSearch();
+        ScheduleCatalogSearch(immediate: true);
+        if (File.Exists(AppPaths.GeoSiteCacheFile))
+            _ = LoadGeoSiteCacheAsync();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => RefreshStats();
@@ -387,6 +402,8 @@ public sealed class MainViewModel : ObservableObject
     private bool _canQuickAddDomain;
     private string _quickAddDomainHost = "";
     private string _quickAddDomainText = "";
+    private CancellationTokenSource? _searchCts;
+    private IReadOnlyList<CatalogSearchItemViewModel> _searchResults = Array.Empty<CatalogSearchItemViewModel>();
 
     public string CatalogStatusText { get => _catalogStatusText; private set => Set(ref _catalogStatusText, value); }
     public string CatalogDetailText { get => _catalogDetailText; private set => Set(ref _catalogDetailText, value); }
@@ -408,11 +425,15 @@ public sealed class MainViewModel : ObservableObject
         set
         {
             if (Set(ref _searchQuery, value))
-                RefreshCatalogSearch();
+                ScheduleCatalogSearch(immediate: false);
         }
     }
 
-    public ObservableCollection<CatalogSearchItemViewModel> SearchResults { get; } = new();
+    public IReadOnlyList<CatalogSearchItemViewModel> SearchResults
+    {
+        get => _searchResults;
+        private set => Set(ref _searchResults, value);
+    }
     public string SearchStatsText { get => _searchStatsText; private set => Set(ref _searchStatsText, value); }
     public IReadOnlyList<string> QuickSearchTags => GeoSiteCatalog.DefaultQuickTags;
     public bool CanQuickAddDomain { get => _canQuickAddDomain; private set => Set(ref _canQuickAddDomain, value); }
@@ -979,26 +1000,62 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    private void RefreshCatalogSearch()
+    private async Task LoadGeoSiteCacheAsync()
     {
-        var (items, totalMatched) = _geoSiteCatalog.Search(_searchQuery, limit: 60);
-        SearchResults.Clear();
-        foreach (var match in items)
+        try
         {
-            var id = $"geosite:{match.Entry.Tag.ToLowerInvariant()}";
-            SearchResults.Add(new CatalogSearchItemViewModel(match, IsServiceIdAdded(id)));
+            await Task.Run(() => _geoSiteCatalog.LoadFromCacheOrBuiltIn());
+            UpdateCatalogStatus();
+            ScheduleCatalogSearch(immediate: true);
         }
+        catch (Exception ex)
+        {
+            Log.Warn($"异步加载规则库缓存失败：{ex.Message}");
+        }
+    }
 
-        if (string.IsNullOrWhiteSpace(_searchQuery))
-        {
-            SearchStatsText = $"热门推荐 · 显示 {items.Count} / {totalMatched} 个可用规则（支持中文名、服务名、域名反查）";
-        }
-        else
-        {
-            SearchStatsText = $"匹配到 {totalMatched} 个结果" + (totalMatched > items.Count ? $"（显示前 {items.Count} 个）" : "");
-        }
+    private void ScheduleCatalogSearch(bool immediate = false)
+    {
+        _searchCts?.Cancel();
+        _searchCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _searchCts = cts;
 
+        var query = _searchQuery;
         RefreshQuickAddState();
+        _ = RunCatalogSearchAsync(query, immediate, cts.Token);
+    }
+
+    private async Task RunCatalogSearchAsync(string query, bool immediate, CancellationToken ct)
+    {
+        try
+        {
+            if (!immediate)
+                await Task.Delay(120, ct);
+
+            var (items, totalMatched) = await Task.Run(() => _geoSiteCatalog.Search(query, limit: 40, ct), ct);
+            if (ct.IsCancellationRequested) return;
+
+            var addedIds = Services
+                .Select(s => s.Id)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var vms = new List<CatalogSearchItemViewModel>(items.Count);
+            foreach (var match in items)
+            {
+                var id = $"geosite:{match.Entry.Tag.ToLowerInvariant()}";
+                vms.Add(new CatalogSearchItemViewModel(match, addedIds.Contains(id)));
+            }
+
+            SearchResults = vms;
+            SearchStatsText = string.IsNullOrWhiteSpace(query)
+                ? $"热门推荐 · 显示 {items.Count} / {totalMatched} 个可用规则（支持中文名、服务名、域名反查）"
+                : $"匹配到 {totalMatched} 个结果" + (totalMatched > items.Count ? $"（显示前 {items.Count} 个）" : "");
+        }
+        catch (OperationCanceledException)
+        {
+            // 新输入已取消当前搜索
+        }
     }
 
     private void RefreshCatalogAddedStates()
@@ -1037,7 +1094,7 @@ public sealed class MainViewModel : ObservableObject
             var (entryCount, ruleCount, usedUrl) = await _geoSiteCatalog.DownloadLatestAsync(proxy, CancellationToken.None);
             UpdateCatalogStatus($"更新成功：{entryCount} 个服务（{ruleCount:N0} 条规则），来源：{usedUrl}", isError: false);
             Log.Success($"v2fly GeoSite 规则库已更新：{entryCount} 个服务，{ruleCount:N0} 条规则");
-            RefreshCatalogSearch();
+            ScheduleCatalogSearch(immediate: true);
         }
         catch (Exception ex)
         {
@@ -1066,7 +1123,7 @@ public sealed class MainViewModel : ObservableObject
             {
                 UpdateCatalogStatus($"已导入本地 GeoSite 数据库：{count} 个服务（{_geoSiteCatalog.TotalRuleCount:N0} 条规则）", isError: false);
                 Log.Success($"已导入本地 GeoSite 数据库：{dlg.FileName}（{count} 个服务）");
-                RefreshCatalogSearch();
+                ScheduleCatalogSearch(immediate: true);
             }
             else if (singleEntry is not null)
             {

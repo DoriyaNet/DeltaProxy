@@ -425,16 +425,67 @@ public sealed class GeoSiteCatalog
 
     private static readonly IReadOnlyList<GeoSiteEntry> BuiltInEntries = BuildBuiltInEntries();
 
+    private sealed class IndexedEntry
+    {
+        private GeoSiteSearchMatch? _cachedMatch;
+
+        public IndexedEntry(
+            GeoSiteEntry entry,
+            GeoSitePresetMeta? meta,
+            int presetRank,
+            string[] searchableHosts)
+        {
+            Entry = entry;
+            Meta = meta;
+            PresetRank = presetRank;
+            TagLower = entry.Tag.ToLowerInvariant();
+            DisplayNameLower = meta?.DisplayName.ToLowerInvariant() ?? "";
+            KeywordsLower = meta?.SearchKeywords.ToLowerInvariant() ?? "";
+            KeywordTokens = string.IsNullOrEmpty(KeywordsLower)
+                ? Array.Empty<string>()
+                : KeywordsLower.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            DescriptionLower = meta?.Description.ToLowerInvariant() ?? "";
+            SearchableHosts = searchableHosts;
+        }
+
+        public GeoSiteEntry Entry { get; }
+        public GeoSitePresetMeta? Meta { get; }
+        public int PresetRank { get; }
+        public string TagLower { get; }
+        public string DisplayNameLower { get; }
+        public string KeywordsLower { get; }
+        public string[] KeywordTokens { get; }
+        public string DescriptionLower { get; }
+        public string[] SearchableHosts { get; }
+
+        public GeoSiteSearchMatch GetOrCreateMatch()
+        {
+            var existing = Volatile.Read(ref _cachedMatch);
+            if (existing is not null) return existing;
+            var created = CreateMatch(Entry, Meta);
+            return Interlocked.CompareExchange(ref _cachedMatch, created, null) ?? created;
+        }
+    }
+
     private List<GeoSiteEntry> _entries = new();
+    private volatile IReadOnlyList<IndexedEntry> _index = Array.Empty<IndexedEntry>();
+    private int _totalRuleCount;
 
     public IReadOnlyList<GeoSiteEntry> Entries => _entries;
     public bool IsUsingRemoteCache { get; private set; }
     public DateTime? LastUpdated { get; private set; }
     public int EntryCount => _entries.Count;
-    public int TotalRuleCount => _entries.Sum(e => e.Rules.Count);
+    public int TotalRuleCount => _totalRuleCount;
     public string SourceSummary => IsUsingRemoteCache
         ? $"v2fly GeoSite 完整规则库 · {EntryCount} 个服务（{TotalRuleCount:N0} 条规则）"
         : $"内置精选离线库 · {EntryCount} 个常用服务（可点击右上角更新完整 v2fly 规则库）";
+
+    public void LoadBuiltIn()
+    {
+        SetEntries(BuiltInEntries.ToList());
+        IsUsingRemoteCache = false;
+        LastUpdated = null;
+    }
 
     public void LoadFromCacheOrBuiltIn()
     {
@@ -456,9 +507,13 @@ public sealed class GeoSiteCatalog
             }
         }
 
-        _entries = BuiltInEntries.ToList();
-        IsUsingRemoteCache = false;
-        LastUpdated = null;
+        LoadBuiltIn();
+    }
+
+    internal void LoadFromEntries(IReadOnlyList<GeoSiteEntry> parsed)
+    {
+        MergeWithBuiltIn(parsed);
+        IsUsingRemoteCache = true;
     }
 
     private void MergeWithBuiltIn(IReadOnlyList<GeoSiteEntry> parsed)
@@ -470,7 +525,50 @@ public sealed class GeoSiteCatalog
             if (!existing.Contains(builtIn.Tag))
                 list.Add(builtIn);
         }
+        SetEntries(list);
+    }
+
+    private void SetEntries(List<GeoSiteEntry> list)
+    {
         _entries = list;
+        _totalRuleCount = list.Sum(e => e.Rules.Count);
+        RebuildIndex(list);
+    }
+
+    private void RebuildIndex(List<GeoSiteEntry> list)
+    {
+        var built = new List<IndexedEntry>(list.Count);
+        foreach (var entry in list)
+        {
+            if (string.IsNullOrWhiteSpace(entry.Tag)) continue;
+
+            var hostSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var r in entry.Rules)
+            {
+                if (r.Type is not (GeoSiteDomainType.Full or GeoSiteDomainType.Domain)) continue;
+                if (r.Attributes.Contains("ads", StringComparer.OrdinalIgnoreCase)) continue;
+                var normalized = DomainCatalog.NormalizeHost(r.Value);
+                if (DomainCatalog.IsValidHost(normalized))
+                    hostSet.Add(normalized);
+            }
+
+            if (hostSet.Count == 0) continue;
+
+            var meta = GetMeta(entry.Tag);
+            int presetRank = PresetOrder.TryGetValue(entry.Tag, out var rank) ? rank : int.MaxValue;
+            built.Add(new IndexedEntry(entry, meta, presetRank, hostSet.ToArray()));
+        }
+
+        built.Sort((a, b) =>
+        {
+            int c = a.PresetRank.CompareTo(b.PresetRank);
+            if (c != 0) return c;
+            c = b.Entry.IsBuiltIn.CompareTo(a.Entry.IsBuiltIn);
+            if (c != 0) return c;
+            return string.Compare(a.TagLower, b.TagLower, StringComparison.Ordinal);
+        });
+
+        _index = built;
     }
 
     public async Task<(int EntryCount, int RuleCount, string UsedUrl)> DownloadLatestAsync(ProxySettings? proxy, CancellationToken ct)
@@ -568,78 +666,74 @@ public sealed class GeoSiteCatalog
     private static bool LooksLikeProtobufDat(byte[] bytes) =>
         bytes.Length > 8 && bytes[0] == 0x0A && bytes.Take(Math.Min(64, bytes.Length)).Any(b => b < 0x09 || (b > 0x0D && b < 0x20));
 
-    public (List<GeoSiteSearchMatch> Items, int TotalMatched) Search(string? query, int limit = 50)
+    public (List<GeoSiteSearchMatch> Items, int TotalMatched) Search(string? query, int limit = 40, CancellationToken ct = default)
     {
+        var index = _index;
         var q = (query ?? "").Trim().ToLowerInvariant();
-        var scored = new List<(int Score, int PresetRank, GeoSiteSearchMatch Match)>();
 
-        foreach (var entry in _entries)
+        if (q.Length == 0)
         {
-            if (string.IsNullOrWhiteSpace(entry.Tag)) continue;
-            var meta = GetMeta(entry.Tag);
-            int presetRank = PresetOrder.TryGetValue(entry.Tag, out var rank) ? rank : int.MaxValue;
-
-            if (q.Length == 0)
+            var top = new List<GeoSiteSearchMatch>(Math.Min(limit, index.Count));
+            foreach (var item in index)
             {
-                var match = CreateMatch(entry, meta);
+                ct.ThrowIfCancellationRequested();
+                var match = item.GetOrCreateMatch();
                 if (match.TotalUsableHosts == 0) continue;
-                int score = presetRank < int.MaxValue ? 10000 - presetRank : (entry.IsBuiltIn ? 500 : 0);
-                scored.Add((score, presetRank, match));
-                continue;
+                top.Add(match);
+                if (top.Count >= limit) break;
             }
-
-            int s = ScoreEntry(entry, meta, q);
-            if (s <= 0) continue;
-
-            var m = CreateMatch(entry, meta);
-            if (m.TotalUsableHosts == 0) continue;
-            scored.Add((s, presetRank, m));
+            return (top, index.Count);
         }
 
-        var ordered = scored
+        var scored = new List<(int Score, IndexedEntry Item)>();
+        foreach (var item in index)
+        {
+            ct.ThrowIfCancellationRequested();
+            int s = ScoreIndexedEntry(item, q);
+            if (s > 0)
+                scored.Add((s, item));
+        }
+
+        var topMatches = scored
             .OrderByDescending(x => x.Score)
-            .ThenBy(x => x.PresetRank)
-            .ThenBy(x => x.Match.Entry.Tag, StringComparer.OrdinalIgnoreCase)
-            .Select(x => x.Match)
+            .ThenBy(x => x.Item.PresetRank)
+            .ThenBy(x => x.Item.TagLower, StringComparer.Ordinal)
+            .Take(limit)
+            .Select(x => x.Item.GetOrCreateMatch())
+            .Where(m => m.TotalUsableHosts > 0)
             .ToList();
 
-        return (ordered.Take(limit).ToList(), ordered.Count);
+        return (topMatches, scored.Count);
     }
 
-    private static int ScoreEntry(GeoSiteEntry entry, GeoSitePresetMeta? meta, string q)
+    private static int ScoreIndexedEntry(IndexedEntry item, string q)
     {
         int score = 0;
-        var tag = entry.Tag.ToLowerInvariant();
+        var tag = item.TagLower;
         if (tag == q) score = Math.Max(score, 1000);
         else if (tag.StartsWith(q, StringComparison.Ordinal)) score = Math.Max(score, 700);
         else if (tag.Contains(q, StringComparison.Ordinal)) score = Math.Max(score, 400);
 
-        if (meta is not null)
+        if (item.Meta is not null)
         {
-            var disp = meta.DisplayName.ToLowerInvariant();
-            var kw = meta.SearchKeywords.ToLowerInvariant();
-            var desc = meta.Description.ToLowerInvariant();
-
-            if (disp == q || kw.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(q))
+            if (item.DisplayNameLower == q || item.KeywordTokens.Contains(q, StringComparer.Ordinal))
                 score = Math.Max(score, 650);
-            else if (disp.Contains(q, StringComparison.Ordinal) || kw.Contains(q, StringComparison.Ordinal))
+            else if (item.DisplayNameLower.Contains(q, StringComparison.Ordinal) || item.KeywordsLower.Contains(q, StringComparison.Ordinal))
                 score = Math.Max(score, 550);
-            else if (desc.Contains(q, StringComparison.Ordinal))
+            else if (item.DescriptionLower.Contains(q, StringComparison.Ordinal))
                 score = Math.Max(score, 250);
         }
 
         if (score < 450 && q.Length >= 2)
         {
-            foreach (var r in entry.Rules)
+            foreach (var h in item.SearchableHosts)
             {
-                if (r.Type is not (GeoSiteDomainType.Full or GeoSiteDomainType.Domain)) continue;
-                if (r.Attributes.Contains("ads", StringComparer.OrdinalIgnoreCase)) continue;
-                if (r.Value == q)
+                if (h == q)
                 {
                     score = Math.Max(score, 450);
                     break;
                 }
-                if (r.Value.Contains(q, StringComparison.Ordinal))
+                if (h.Contains(q, StringComparison.Ordinal))
                 {
                     score = Math.Max(score, 180);
                     break;

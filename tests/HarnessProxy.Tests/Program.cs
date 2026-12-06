@@ -312,6 +312,50 @@ await Test("GeoSiteCatalog search, Chinese aliases, and UserServiceConfig conver
     return Task.CompletedTask;
 });
 
+await Test("GeoSiteCatalog pre-indexed search scales to 1500+ entries and supports cancellation", () =>
+{
+    var listBytes = new List<byte>();
+    for (int i = 0; i < 1500; i++)
+    {
+        var gs = new List<byte>();
+        gs.AddRange(EncodeString(1, $"service-{i:D4}"));
+        for (int j = 0; j < 20; j++)
+            gs.AddRange(EncodeLengthDelimited(2, EncodeGeoDomain(GeoSiteDomainType.Domain, $"sub{j}.site{i:D4}.example.com")));
+        listBytes.AddRange(EncodeLengthDelimited(1, gs.ToArray()));
+    }
+
+    var parsed = GeoSiteParser.ParseDat(listBytes.ToArray());
+    Assert(parsed.Count == 1500, $"Expected 1500 parsed entries, got {parsed.Count}");
+
+    var catalog = new GeoSiteCatalog();
+    catalog.LoadFromEntries(parsed);
+    Assert(catalog.EntryCount >= 1500 && catalog.TotalRuleCount >= 30000, "Catalog counts mismatch");
+
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var (emptyRes, emptyTotal) = catalog.Search("", limit: 40);
+    var (prefixRes, _) = catalog.Search("service-12", limit: 40);
+    var (aliasRes, _) = catalog.Search("油管", limit: 40);
+    var (hostRes, _) = catalog.Search("site0999.example.com", limit: 40);
+    var (subRes, _) = catalog.Search("example.com", limit: 40);
+    sw.Stop();
+
+    Assert(emptyRes.Count == 40 && emptyTotal >= 1500, "Empty query limit mismatch");
+    Assert(prefixRes.Any(m => m.Entry.Tag == "service-1200"), "Prefix search missed service-1200");
+    Assert(aliasRes.Any(m => m.Entry.Tag == "youtube"), "Chinese alias search missed youtube");
+    Assert(hostRes.Any(m => m.Entry.Tag == "service-0999"), "Host reverse lookup missed service-0999");
+    Assert(subRes.Count == 40, "Broad host query should cap at limit 40");
+    Assert(sw.ElapsedMilliseconds < 2000, $"Pre-indexed search took too long: {sw.ElapsedMilliseconds} ms");
+
+    using var canceledCts = new CancellationTokenSource();
+    canceledCts.Cancel();
+    bool canceled = false;
+    try { catalog.Search("service", limit: 40, canceledCts.Token); }
+    catch (OperationCanceledException) { canceled = true; }
+    Assert(canceled, "Search should throw OperationCanceledException when token is canceled");
+
+    return Task.CompletedTask;
+});
+
 await Test("HostsManager ApplyToLines and Strip are idempotent and preserve user lines", () =>
 {
     var orig = new List<string> { "# system hosts", "127.0.0.1 my.local" };
