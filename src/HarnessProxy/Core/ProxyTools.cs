@@ -44,12 +44,17 @@ public static class ProxyTools
     }
 
     /// <summary>通过代理访问目标 HTTPS 站点，返回耗时与 HTTP 状态。</summary>
-    public static async Task<(bool Ok, string Message, long Ms)> TestAsync(ProxySettings proxy, string host = "oauth2.googleapis.com")
+    public static async Task<(bool Ok, string Message, long Ms)> TestAsync(
+        ProxySettings proxy,
+        string host = "oauth2.googleapis.com",
+        int timeoutMs = 10000,
+        CancellationToken cancellationToken = default)
     {
         var sw = Stopwatch.StartNew();
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(TimeSpan.FromMilliseconds(timeoutMs));
             using var client = await UpstreamConnector.ConnectAsync(proxy, host, 443, cts.Token);
             using var ssl = new SslStream(client.GetStream(), false);
             await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = host }, cts.Token);
@@ -59,15 +64,21 @@ public static class ProxyTools
             var buf = new byte[256];
             int n = await ssl.ReadAtLeastAsync(buf, 12, false, cts.Token);
             sw.Stop();
-            var status = Encoding.ASCII.GetString(buf, 0, n).Split("\r\n")[0];
+            var status = n > 0 ? Encoding.ASCII.GetString(buf, 0, n).Split("\r\n")[0] : "TLS 已连通";
             return (true, $"连接成功 · {status}", sw.ElapsedMilliseconds);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
             sw.Stop();
-            var msg = ex is OperationCanceledException ? "连接超时（15 秒）" : ex.Message;
+            var msg = ex is OperationCanceledException
+                ? $"连接超时（{Math.Max(1, timeoutMs / 1000)} 秒）"
+                : ex.Message;
             if (ex is System.Security.Authentication.AuthenticationException)
-                msg = "TLS 握手失败，代理可能未能正确连接到 Google：" + ex.Message;
+                msg = $"TLS 握手失败，代理可能未能正确连接到 {host}：{ex.Message}";
             return (false, msg, sw.ElapsedMilliseconds);
         }
     }

@@ -779,9 +779,45 @@ await Test("Dark, Light, and Theme XAML resource dictionaries load cleanly", () 
     var theme = new ResourceDictionary { Source = new Uri("pack://application:,,,/HarnessProxy;component/Themes/Theme.xaml", UriKind.Absolute) };
 
     Assert(dark.Count > 0 && light.Count > 0 && theme.Count > 0, "Theme resource dictionaries should not be empty");
+    Assert(dark.Contains("WarnBorder") && light.Contains("WarnBorder"), "Both Dark and Light themes must define WarnBorder");
     Assert(theme.Contains("SlidingSegmentButton"), "Theme.xaml missing SlidingSegmentButton style");
     Assert(theme.Contains("ToggleSwitch"), "Theme.xaml missing ToggleSwitch style");
 }));
+
+await Test("DomainServiceViewModel PickProbeHost and Ping state transitions work as expected", () =>
+{
+    var svcDef = DomainCatalog.Services[0];
+    var groups = svcDef.Groups.Select(g => new DomainGroupViewModel(null!, g, g.DefaultEnabled)).ToList();
+    var svc = new DomainServiceViewModel(null!, svcDef, groups);
+
+    // 默认存在已启用分组时应优先从中取合法域名
+    var enabledHost = svc.Groups.Where(g => g.IsEnabled).SelectMany(g => g.Hosts).First(DomainCatalog.IsValidHost);
+    Assert(svc.PickProbeHost() == enabledHost, $"Expected {enabledHost}, got {svc.PickProbeHost()}");
+
+    // 全部禁用时回退取全部分组中的首个合法域名
+    foreach (var g in svc.Groups) g.SetEnabledSilent(false);
+    var fallbackHost = svc.Groups.SelectMany(g => g.Hosts).First(DomainCatalog.IsValidHost);
+    Assert(svc.PickProbeHost() == fallbackHost, $"Expected fallback {fallbackHost}, got {svc.PickProbeHost()}");
+
+    svc.SetPingTesting(fallbackHost);
+    Assert(svc.HasPingBadge && svc.PingState == ServicePingState.Testing && svc.PingLevel == "testing" && svc.PingText == "测速…", "Testing state mismatch");
+
+    svc.SetPingSuccess(fallbackHost, 120, "OK");
+    Assert(svc.PingState == ServicePingState.Success && svc.PingLevel == "good" && svc.PingText == "120 ms", "Good latency state mismatch");
+
+    svc.SetPingSuccess(fallbackHost, 450, "OK");
+    Assert(svc.PingLevel == "warn" && svc.PingText == "450 ms", "Warn latency state mismatch");
+
+    svc.SetPingSuccess(fallbackHost, 920, "OK");
+    Assert(svc.PingLevel == "bad" && svc.PingText == "920 ms", "High latency state mismatch");
+
+    svc.SetPingFailed(fallbackHost, "连接超时", isTimeout: true);
+    Assert(svc.PingState == ServicePingState.Failed && svc.PingLevel == "bad" && svc.PingText == "超时", "Timeout state mismatch");
+
+    svc.ClearPing();
+    Assert(!svc.HasPingBadge && svc.PingState == ServicePingState.None && svc.PingLevel == "none", "ClearPing failed");
+    return Task.CompletedTask;
+});
 
 Console.WriteLine($"\nResult: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

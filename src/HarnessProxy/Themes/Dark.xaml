@@ -70,6 +70,7 @@
 
     <SolidColorBrush x:Key="Warn" Color="#F59E0B" />
     <SolidColorBrush x:Key="WarnSoft" Color="#1CF59E0B" />
+    <SolidColorBrush x:Key="WarnBorder" Color="#38F59E0B" />
     <SolidColorBrush x:Key="WarnText" Color="#FBBF24" />
 
     <SolidColorBrush x:Key="InfoSoft" Color="#14FFFFFF" />

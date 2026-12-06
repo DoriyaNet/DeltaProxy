@@ -10,6 +10,14 @@ using Microsoft.Win32;
 
 namespace HarnessProxy.ViewModels;
 
+public enum ServicePingState
+{
+    None,
+    Testing,
+    Success,
+    Failed
+}
+
 public sealed class DomainGroupViewModel : ObservableObject
 {
     private readonly MainViewModel _owner;
@@ -71,6 +79,10 @@ public sealed class DomainServiceViewModel : ObservableObject
     private readonly MainViewModel _owner;
     private bool _isExpanded;
     private HashSet<string> _lastEnabledGroupIds;
+    private ServicePingState _pingState = ServicePingState.None;
+    private long? _pingMs;
+    private string _pingText = "";
+    private string _pingDetail = "";
 
     public DomainServiceViewModel(
         MainViewModel owner,
@@ -178,6 +190,85 @@ public sealed class DomainServiceViewModel : ObservableObject
         OnPropertyChanged(nameof(EnabledHostCount));
         OnPropertyChanged(nameof(StatusText));
     }
+
+    public ServicePingState PingState
+    {
+        get => _pingState;
+        private set
+        {
+            if (Set(ref _pingState, value))
+            {
+                OnPropertyChanged(nameof(HasPingBadge));
+                OnPropertyChanged(nameof(PingLevel));
+            }
+        }
+    }
+
+    public long? PingMs
+    {
+        get => _pingMs;
+        private set
+        {
+            if (Set(ref _pingMs, value))
+                OnPropertyChanged(nameof(PingLevel));
+        }
+    }
+
+    public string PingText { get => _pingText; private set => Set(ref _pingText, value); }
+    public string PingDetail { get => _pingDetail; private set => Set(ref _pingDetail, value); }
+    public bool HasPingBadge => _pingState != ServicePingState.None;
+
+    public string PingLevel => _pingState switch
+    {
+        ServicePingState.None => "none",
+        ServicePingState.Testing => "testing",
+        ServicePingState.Success => _pingMs switch
+        {
+            < 300 => "good",
+            < 800 => "warn",
+            _ => "bad"
+        },
+        _ => "bad"
+    };
+
+    public string? PickProbeHost() =>
+        Groups.Where(g => g.IsEnabled)
+              .SelectMany(g => g.Hosts)
+              .FirstOrDefault(DomainCatalog.IsValidHost)
+        ?? Groups.SelectMany(g => g.Hosts)
+                 .FirstOrDefault(DomainCatalog.IsValidHost);
+
+    public void SetPingTesting(string host)
+    {
+        PingMs = null;
+        PingText = "测速…";
+        PingDetail = $"正在通过代理测试 {host} …";
+        PingState = ServicePingState.Testing;
+    }
+
+    public void SetPingSuccess(string host, long ms, string detail)
+    {
+        PingMs = ms;
+        PingText = $"{ms} ms";
+        PingDetail = $"{host} · {detail} · {ms} ms";
+        PingState = ServicePingState.Success;
+    }
+
+    public void SetPingFailed(string host, string reason, bool isTimeout)
+    {
+        PingMs = null;
+        PingText = isTimeout ? "超时" : "失败";
+        PingDetail = $"{host} · {reason}";
+        PingState = ServicePingState.Failed;
+    }
+
+    public void ClearPing()
+    {
+        PingMs = null;
+        PingText = "";
+        PingDetail = "";
+        PingState = ServicePingState.None;
+    }
 }
 
 public sealed class HostStatViewModel : ObservableObject
@@ -282,7 +373,7 @@ public sealed class MainViewModel : ObservableObject
         ToggleCommand = RelayCommand.Async(() => ToggleAsync());
         NavigateCommand = new RelayCommand(p => SelectedPage = p?.ToString() ?? "home");
         DetectCommand = RelayCommand.Async(DetectAsync);
-        TestCommand = RelayCommand.Async(TestAsync);
+        PingServicesCommand = RelayCommand.Async(PingServicesAsync);
         ApplyDetectedCommand = new RelayCommand(p => { if (p is DetectedProxy d) ApplyDetected(d); });
         ClearLogsCommand = new RelayCommand(() => Logs.Clear());
         OpenLogFolderCommand = new RelayCommand(() => OpenPath(Log.LogDirectory));
@@ -475,16 +566,63 @@ public sealed class MainViewModel : ObservableObject
 
     private bool _isDetecting;
     private string _detectText = "";
-    public bool IsDetecting { get => _isDetecting; private set => Set(ref _isDetecting, value); }
+    public bool IsDetecting
+    {
+        get => _isDetecting;
+        private set
+        {
+            if (Set(ref _isDetecting, value))
+                OnPropertyChanged(nameof(DetectButtonText));
+        }
+    }
+    public string DetectButtonText => IsDetecting ? "检测中…" : "自动检测本地代理";
     public string DetectText { get => _detectText; private set => Set(ref _detectText, value); }
     public ObservableCollection<DetectedProxy> DetectedProxies { get; } = new();
 
-    private bool _isTesting;
-    private string _testResult = "";
-    private bool? _testOk;
-    public bool IsTesting { get => _isTesting; private set => Set(ref _isTesting, value); }
-    public string TestResult { get => _testResult; private set => Set(ref _testResult, value); }
-    public bool? TestOk { get => _testOk; private set => Set(ref _testOk, value); }
+    private bool _isPinging;
+    private CancellationTokenSource? _pingCts;
+    private ServicePingState _customPingState = ServicePingState.None;
+    private long? _customPingMs;
+    private string _customPingText = "";
+    private string _customPingDetail = "";
+
+    public bool IsPinging { get => _isPinging; private set => Set(ref _isPinging, value); }
+    public ServicePingState CustomPingState
+    {
+        get => _customPingState;
+        private set
+        {
+            if (Set(ref _customPingState, value))
+            {
+                OnPropertyChanged(nameof(HasCustomPingBadge));
+                OnPropertyChanged(nameof(CustomPingLevel));
+            }
+        }
+    }
+    public long? CustomPingMs
+    {
+        get => _customPingMs;
+        private set
+        {
+            if (Set(ref _customPingMs, value))
+                OnPropertyChanged(nameof(CustomPingLevel));
+        }
+    }
+    public string CustomPingText { get => _customPingText; private set => Set(ref _customPingText, value); }
+    public string CustomPingDetail { get => _customPingDetail; private set => Set(ref _customPingDetail, value); }
+    public bool HasCustomPingBadge => _customPingState != ServicePingState.None;
+    public string CustomPingLevel => _customPingState switch
+    {
+        ServicePingState.None => "none",
+        ServicePingState.Testing => "testing",
+        ServicePingState.Success => _customPingMs switch
+        {
+            < 300 => "good",
+            < 800 => "warn",
+            _ => "bad"
+        },
+        _ => "bad"
+    };
 
     // ===================== 设置 =====================
     private bool _autoStartOnBoot, _isAutoStartBusy, _autoStartToggledByUser;
@@ -540,7 +678,7 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand ToggleCommand { get; }
     public RelayCommand NavigateCommand { get; }
     public RelayCommand DetectCommand { get; }
-    public RelayCommand TestCommand { get; }
+    public RelayCommand PingServicesCommand { get; }
     public RelayCommand ApplyDetectedCommand { get; }
     public RelayCommand ClearLogsCommand { get; }
     public RelayCommand OpenLogFolderCommand { get; }
@@ -599,8 +737,7 @@ public sealed class MainViewModel : ObservableObject
     private void OnProxyChanged()
     {
         OnPropertyChanged(nameof(ProxyDisplay));
-        TestOk = null;
-        TestResult = "";
+        CancelAndClearPings();
         if (_loading) return;
         var proxy = BuildProxy();
         if (proxy is null) return;
@@ -864,6 +1001,7 @@ public sealed class MainViewModel : ObservableObject
     public void Shutdown()
     {
         try { _startWaitCts?.Cancel(); } catch { }
+        try { _pingCts?.Cancel(); } catch { }
         try { _timer.Stop(); } catch { }
         try { if (_server.IsRunning || HostsManager.HasEntries()) HostsManager.Restore(); } catch { }
         try { _server.Stop(); } catch { }
@@ -935,29 +1073,167 @@ public sealed class MainViewModel : ObservableObject
         Log.Info($"已选择代理：{d.Display}");
     }
 
-    private async Task TestAsync()
+    private void CancelAndClearPings()
+    {
+        try { _pingCts?.Cancel(); } catch { }
+        foreach (var s in Services) s.ClearPing();
+        ClearCustomPing();
+    }
+
+    private void ClearCustomPing()
+    {
+        CustomPingMs = null;
+        CustomPingText = "";
+        CustomPingDetail = "";
+        CustomPingState = ServicePingState.None;
+    }
+
+    private async Task PingServicesAsync()
     {
         var proxy = BuildProxy();
         if (proxy is null)
         {
-            TestOk = false;
-            TestResult = "代理配置无效";
+            Fail("代理配置无效", "请在「设置」中填写正确的代理地址和端口");
+            Log.Error("Ping 测速失败：代理配置无效");
             return;
         }
-        IsTesting = true;
-        TestOk = null;
-        TestResult = "正在通过代理连接 oauth2.googleapis.com …";
+
+        _pingCts?.Cancel();
+        _pingCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _pingCts = cts;
+        var ct = cts.Token;
+
+        IsStatusError = false;
+        IsPinging = true;
+
+        var targets = Services
+            .Select(s => (Service: s, Host: s.PickProbeHost()))
+            .Where(t => !string.IsNullOrEmpty(t.Host))
+            .Select(t => (t.Service, Host: t.Host!))
+            .ToList();
+
+        var customHost = ParseCustomHosts().FirstOrDefault();
+
+        foreach (var (svc, host) in targets)
+            svc.SetPingTesting(host);
+
+        if (!string.IsNullOrEmpty(customHost))
+        {
+            CustomPingMs = null;
+            CustomPingText = "测速…";
+            CustomPingDetail = $"正在通过代理测试 {customHost} …";
+            CustomPingState = ServicePingState.Testing;
+        }
+        else
+        {
+            ClearCustomPing();
+        }
+
         try
         {
-            var (ok, msg, ms) = await ProxyTools.TestAsync(proxy);
-            TestOk = ok;
-            TestResult = ok ? $"{msg} · 延迟 {ms} ms" : msg;
-            if (ok) Log.Success($"代理测试通过：{proxy.Display}，{ms} ms");
-            else Log.Error($"代理测试失败：{msg}");
+            bool proxyReady = await UpstreamConnector.IsPortOpenAsync(proxy.Host, proxy.Port, 1500);
+            if (ct.IsCancellationRequested) return;
+
+            if (!proxyReady)
+            {
+                var err = $"无法连接本地代理 {proxy.Display}";
+                foreach (var (svc, host) in targets)
+                    svc.SetPingFailed(host, err, isTimeout: false);
+                if (!string.IsNullOrEmpty(customHost))
+                {
+                    CustomPingMs = null;
+                    CustomPingText = "失败";
+                    CustomPingDetail = $"{customHost} · {err}";
+                    CustomPingState = ServicePingState.Failed;
+                }
+                Log.Error($"Ping 测速失败：{err}");
+                return;
+            }
+
+            int total = targets.Count + (string.IsNullOrEmpty(customHost) ? 0 : 1);
+            int okCount = 0;
+            using var gate = new SemaphoreSlim(6);
+
+            var tasks = targets.Select(async t =>
+            {
+                await gate.WaitAsync(ct);
+                try
+                {
+                    var (ok, msg, ms) = await ProxyTools.TestAsync(proxy, t.Host, timeoutMs: 8000, ct);
+                    if (ct.IsCancellationRequested) return;
+                    if (ok)
+                    {
+                        t.Service.SetPingSuccess(t.Host, ms, msg);
+                        Interlocked.Increment(ref okCount);
+                    }
+                    else
+                    {
+                        t.Service.SetPingFailed(t.Host, msg, msg.Contains("超时", StringComparison.Ordinal));
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    // 已被新一次测速或代理变更取消
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }).ToList();
+
+            if (!string.IsNullOrEmpty(customHost))
+            {
+                var ch = customHost;
+                tasks.Add(Task.Run(async () =>
+                {
+                    await gate.WaitAsync(ct);
+                    try
+                    {
+                        var (ok, msg, ms) = await ProxyTools.TestAsync(proxy, ch, timeoutMs: 8000, ct);
+                        if (ct.IsCancellationRequested) return;
+                        Application.Current?.Dispatcher.Invoke(() =>
+                        {
+                            if (ct.IsCancellationRequested) return;
+                            if (ok)
+                            {
+                                CustomPingMs = ms;
+                                CustomPingText = $"{ms} ms";
+                                CustomPingDetail = $"{ch} · {msg} · {ms} ms";
+                                CustomPingState = ServicePingState.Success;
+                                Interlocked.Increment(ref okCount);
+                            }
+                            else
+                            {
+                                CustomPingMs = null;
+                                CustomPingText = msg.Contains("超时", StringComparison.Ordinal) ? "超时" : "失败";
+                                CustomPingDetail = $"{ch} · {msg}";
+                                CustomPingState = ServicePingState.Failed;
+                            }
+                        });
+                    }
+                    catch (OperationCanceledException)
+                    {
+                    }
+                    finally
+                    {
+                        gate.Release();
+                    }
+                }, ct));
+            }
+
+            await Task.WhenAll(tasks);
+            if (!ct.IsCancellationRequested && total > 0)
+                Log.Info($"代理测速完成：{okCount}/{total} 项连通（{proxy.Display}）");
         }
         finally
         {
-            IsTesting = false;
+            if (ReferenceEquals(_pingCts, cts))
+            {
+                _pingCts = null;
+                cts.Dispose();
+                IsPinging = false;
+            }
         }
     }
 

@@ -146,19 +146,56 @@
                             <StackPanel>
                                 <!-- 顶部操作行 -->
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" VerticalAlignment="Center"
-                                            Command="{Binding ToggleCommand}" Content="{Binding AccelerateButtonText}">
-                                        <Button.Style>
-                                            <Style TargetType="Button" BasedOn="{StaticResource AccelerateButton}">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsAccelerating}" Value="True">
-                                                        <Setter Property="Background" Value="{DynamicResource Danger}" />
-                                                        <Setter Property="Foreground" Value="White" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Button.Style>
-                                    </Button>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button VerticalAlignment="Center"
+                                                Command="{Binding ToggleCommand}" Content="{Binding AccelerateButtonText}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource AccelerateButton}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsAccelerating}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource Danger}" />
+                                                            <Setter Property="Foreground" Value="White" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                        <Button Style="{StaticResource SecondaryButton}" Height="36" Width="78" Margin="8,0,0,0"
+                                                Padding="0" VerticalAlignment="Center"
+                                                Command="{Binding PingServicesCommand}"
+                                                ToolTip="通过当前代理测试各项服务的连接延迟">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <TextBlock Text="&#xE72C;" FontSize="11.5" Margin="0,0,5,0"
+                                                           RenderTransformOrigin="0.5,0.5"
+                                                           Visibility="{Binding IsPinging, Converter={StaticResource BoolVis}}">
+                                                    <TextBlock.RenderTransform>
+                                                        <RotateTransform Angle="0" />
+                                                    </TextBlock.RenderTransform>
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsPinging}" Value="True">
+                                                                    <DataTrigger.EnterActions>
+                                                                        <BeginStoryboard x:Name="PingSpinStory">
+                                                                            <Storyboard>
+                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                                                 From="0" To="360" Duration="0:0:0.9"
+                                                                                                 RepeatBehavior="Forever" />
+                                                                            </Storyboard>
+                                                                        </BeginStoryboard>
+                                                                    </DataTrigger.EnterActions>
+                                                                    <DataTrigger.ExitActions>
+                                                                        <StopStoryboard BeginStoryboardName="PingSpinStory" />
+                                                                    </DataTrigger.ExitActions>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="Ping" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
 
                                     <StackPanel VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal">
@@ -446,6 +483,131 @@
                                                                         <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="10.5"
                                                                                    ctrl:Motion.RotateWhenTrue="{Binding IsExpanded}" />
                                                                     </Button>
+                                                                    <Border Margin="0,0,10,0" CornerRadius="10" Padding="7,2" BorderThickness="1"
+                                                                            VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" SnapsToDevicePixels="True"
+                                                                            ToolTip="{Binding PingDetail}"
+                                                                            Visibility="{Binding HasPingBadge, Converter={StaticResource BoolVis}}">
+                                                                        <Border.RenderTransform>
+                                                                            <ScaleTransform ScaleX="1" ScaleY="1" />
+                                                                        </Border.RenderTransform>
+                                                                        <Border.Style>
+                                                                            <Style TargetType="Border">
+                                                                                <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
+                                                                                <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding PingLevel}" Value="testing">
+                                                                                        <DataTrigger.EnterActions>
+                                                                                            <BeginStoryboard x:Name="SvcPingPulse">
+                                                                                                <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                                                                     From="1.0" To="0.45" Duration="0:0:0.65" />
+                                                                                                </Storyboard>
+                                                                                            </BeginStoryboard>
+                                                                                        </DataTrigger.EnterActions>
+                                                                                        <DataTrigger.ExitActions>
+                                                                                            <StopStoryboard BeginStoryboardName="SvcPingPulse" />
+                                                                                        </DataTrigger.ExitActions>
+                                                                                    </DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding PingLevel}" Value="good">
+                                                                                        <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+                                                                                        <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
+                                                                                        <DataTrigger.EnterActions>
+                                                                                            <BeginStoryboard>
+                                                                                                <Storyboard>
+                                                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.3" To="1" Duration="0:0:0.18">
+                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                                    </DoubleAnimation>
+                                                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.90" To="1" Duration="0:0:0.18">
+                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                                    </DoubleAnimation>
+                                                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.90" To="1" Duration="0:0:0.18">
+                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                                    </DoubleAnimation>
+                                                                                                </Storyboard>
+                                                                                            </BeginStoryboard>
+                                                                                        </DataTrigger.EnterActions>
+                                                                                    </DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding PingLevel}" Value="warn">
+                                                                                        <Setter Property="Background" Value="{DynamicResource WarnSoft}" />
+                                                                                        <Setter Property="BorderBrush" Value="{DynamicResource WarnBorder}" />
+                                                                                        <DataTrigger.EnterActions>
+                                                                                            <BeginStoryboard>
+                                                                                                <Storyboard>
+                                                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.3" To="1" Duration="0:0:0.18">
+                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                                    </DoubleAnimation>
+                                                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.90" To="1" Duration="0:0:0.18">
+                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                                    </DoubleAnimation>
+                                                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.90" To="1" Duration="0:0:0.18">
+                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                                    </DoubleAnimation>
+                                                                                                </Storyboard>
+                                                                                            </BeginStoryboard>
+                                                                                        </DataTrigger.EnterActions>
+                                                                                    </DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding PingLevel}" Value="bad">
+                                                                                        <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+                                                                                        <Setter Property="BorderBrush" Value="{DynamicResource DangerBorder}" />
+                                                                                        <DataTrigger.EnterActions>
+                                                                                            <BeginStoryboard>
+                                                                                                <Storyboard>
+                                                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.3" To="1" Duration="0:0:0.18">
+                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                                    </DoubleAnimation>
+                                                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.90" To="1" Duration="0:0:0.18">
+                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                                    </DoubleAnimation>
+                                                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.90" To="1" Duration="0:0:0.18">
+                                                                                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                                    </DoubleAnimation>
+                                                                                                </Storyboard>
+                                                                                            </BeginStoryboard>
+                                                                                        </DataTrigger.EnterActions>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </Border.Style>
+                                                                        <StackPanel Orientation="Horizontal">
+                                                                            <Ellipse Width="5" Height="5" VerticalAlignment="Center">
+                                                                                <Ellipse.Style>
+                                                                                    <Style TargetType="Ellipse">
+                                                                                        <Setter Property="Fill" Value="{DynamicResource TextMuted}" />
+                                                                                        <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding PingLevel}" Value="good">
+                                                                                                <Setter Property="Fill" Value="{DynamicResource Success}" />
+                                                                                            </DataTrigger>
+                                                                                            <DataTrigger Binding="{Binding PingLevel}" Value="warn">
+                                                                                                <Setter Property="Fill" Value="{DynamicResource Warn}" />
+                                                                                            </DataTrigger>
+                                                                                            <DataTrigger Binding="{Binding PingLevel}" Value="bad">
+                                                                                                <Setter Property="Fill" Value="{DynamicResource Danger}" />
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </Ellipse.Style>
+                                                                            </Ellipse>
+                                                                            <TextBlock Text="{Binding PingText}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                                                                       Margin="5,0,0,0" VerticalAlignment="Center">
+                                                                                <TextBlock.Style>
+                                                                                    <Style TargetType="TextBlock">
+                                                                                        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                                                                                        <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding PingLevel}" Value="good">
+                                                                                                <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
+                                                                                            </DataTrigger>
+                                                                                            <DataTrigger Binding="{Binding PingLevel}" Value="warn">
+                                                                                                <Setter Property="Foreground" Value="{DynamicResource WarnText}" />
+                                                                                            </DataTrigger>
+                                                                                            <DataTrigger Binding="{Binding PingLevel}" Value="bad">
+                                                                                                <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </TextBlock.Style>
+                                                                            </TextBlock>
+                                                                        </StackPanel>
+                                                                    </Border>
                                                                     <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsEnabled}" />
                                                                 </StackPanel>
                                                             </Grid>
@@ -578,7 +740,134 @@
                                             </TextBlock>
                                             <TextBlock Grid.Column="1" Text="自定义域名" FontSize="13.5" FontWeight="Medium"
                                                        Margin="4,0,12,0" VerticalAlignment="Center" />
-                                            <CheckBox Grid.Column="2" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CustomEnabled}" />
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Margin="0,0,10,0" CornerRadius="10" Padding="7,2" BorderThickness="1"
+                                                        VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" SnapsToDevicePixels="True"
+                                                        ToolTip="{Binding CustomPingDetail}"
+                                                        Visibility="{Binding HasCustomPingBadge, Converter={StaticResource BoolVis}}">
+                                                    <Border.RenderTransform>
+                                                        <ScaleTransform ScaleX="1" ScaleY="1" />
+                                                    </Border.RenderTransform>
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding CustomPingLevel}" Value="testing">
+                                                                    <DataTrigger.EnterActions>
+                                                                        <BeginStoryboard x:Name="CustomPingPulse">
+                                                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                                                 From="1.0" To="0.45" Duration="0:0:0.65" />
+                                                                            </Storyboard>
+                                                                        </BeginStoryboard>
+                                                                    </DataTrigger.EnterActions>
+                                                                    <DataTrigger.ExitActions>
+                                                                        <StopStoryboard BeginStoryboardName="CustomPingPulse" />
+                                                                    </DataTrigger.ExitActions>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding CustomPingLevel}" Value="good">
+                                                                    <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
+                                                                    <DataTrigger.EnterActions>
+                                                                        <BeginStoryboard>
+                                                                            <Storyboard>
+                                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.3" To="1" Duration="0:0:0.18">
+                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                </DoubleAnimation>
+                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.90" To="1" Duration="0:0:0.18">
+                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                </DoubleAnimation>
+                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.90" To="1" Duration="0:0:0.18">
+                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                </DoubleAnimation>
+                                                                            </Storyboard>
+                                                                        </BeginStoryboard>
+                                                                    </DataTrigger.EnterActions>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding CustomPingLevel}" Value="warn">
+                                                                    <Setter Property="Background" Value="{DynamicResource WarnSoft}" />
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource WarnBorder}" />
+                                                                    <DataTrigger.EnterActions>
+                                                                        <BeginStoryboard>
+                                                                            <Storyboard>
+                                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.3" To="1" Duration="0:0:0.18">
+                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                </DoubleAnimation>
+                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.90" To="1" Duration="0:0:0.18">
+                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                </DoubleAnimation>
+                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.90" To="1" Duration="0:0:0.18">
+                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                </DoubleAnimation>
+                                                                            </Storyboard>
+                                                                        </BeginStoryboard>
+                                                                    </DataTrigger.EnterActions>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding CustomPingLevel}" Value="bad">
+                                                                    <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBorder}" />
+                                                                    <DataTrigger.EnterActions>
+                                                                        <BeginStoryboard>
+                                                                            <Storyboard>
+                                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.3" To="1" Duration="0:0:0.18">
+                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                </DoubleAnimation>
+                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.90" To="1" Duration="0:0:0.18">
+                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                </DoubleAnimation>
+                                                                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.90" To="1" Duration="0:0:0.18">
+                                                                                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                                                                </DoubleAnimation>
+                                                                            </Storyboard>
+                                                                        </BeginStoryboard>
+                                                                    </DataTrigger.EnterActions>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="5" Height="5" VerticalAlignment="Center">
+                                                            <Ellipse.Style>
+                                                                <Style TargetType="Ellipse">
+                                                                    <Setter Property="Fill" Value="{DynamicResource TextMuted}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding CustomPingLevel}" Value="good">
+                                                                            <Setter Property="Fill" Value="{DynamicResource Success}" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding CustomPingLevel}" Value="warn">
+                                                                            <Setter Property="Fill" Value="{DynamicResource Warn}" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding CustomPingLevel}" Value="bad">
+                                                                            <Setter Property="Fill" Value="{DynamicResource Danger}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Ellipse.Style>
+                                                        </Ellipse>
+                                                        <TextBlock Text="{Binding CustomPingText}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                                                   Margin="5,0,0,0" VerticalAlignment="Center">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding CustomPingLevel}" Value="good">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding CustomPingLevel}" Value="warn">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource WarnText}" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding CustomPingLevel}" Value="bad">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </Border>
+                                                <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding CustomEnabled}" />
+                                            </StackPanel>
                                         </Grid>
                                         <ctrl:AnimatedDrawer IsOpen="{Binding CustomEnabled}" SlideDistance="6">
                                             <Grid Margin="32,10,0,2">
@@ -1079,22 +1368,28 @@
                                 <Border Style="{StaticResource Card}" Padding="20">
                                     <StackPanel>
                                         <TextBlock Text="协议" Style="{StaticResource Label}" />
-                                        <Border HorizontalAlignment="Left" CornerRadius="6" Background="{DynamicResource SegmentBg}"
-                                                BorderBrush="{DynamicResource BorderDefault}" BorderThickness="1" Padding="1">
-                                            <Grid ctrl:Motion.SlidingSegment="True">
-                                                <Border Tag="SegmentThumb" HorizontalAlignment="Left" VerticalAlignment="Stretch"
-                                                        Margin="2,2,0,2" CornerRadius="6"
-                                                        Background="{DynamicResource SegmentActiveBg}"
-                                                        BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
-                                                        IsHitTestVisible="False" SnapsToDevicePixels="True" />
-                                                <StackPanel Orientation="Horizontal">
-                                                    <RadioButton Style="{StaticResource SlidingSegmentButton}" Content="SOCKS5" GroupName="ptype"
-                                                                 IsChecked="{Binding ProxyType, Converter={StaticResource EqBool}, ConverterParameter=socks5}" />
-                                                    <RadioButton Style="{StaticResource SlidingSegmentButton}" Content="HTTP" GroupName="ptype"
-                                                                 IsChecked="{Binding ProxyType, Converter={StaticResource EqBool}, ConverterParameter=http}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border CornerRadius="6" Background="{DynamicResource SegmentBg}"
+                                                    BorderBrush="{DynamicResource BorderDefault}" BorderThickness="1" Padding="1"
+                                                    VerticalAlignment="Center">
+                                                <Grid ctrl:Motion.SlidingSegment="True">
+                                                    <Border Tag="SegmentThumb" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                                                            Margin="2,2,0,2" CornerRadius="6"
+                                                            Background="{DynamicResource SegmentActiveBg}"
+                                                            BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                                            IsHitTestVisible="False" SnapsToDevicePixels="True" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <RadioButton Style="{StaticResource SlidingSegmentButton}" Content="SOCKS5" GroupName="ptype"
+                                                                     IsChecked="{Binding ProxyType, Converter={StaticResource EqBool}, ConverterParameter=socks5}" />
+                                                        <RadioButton Style="{StaticResource SlidingSegmentButton}" Content="HTTP" GroupName="ptype"
+                                                                     IsChecked="{Binding ProxyType, Converter={StaticResource EqBool}, ConverterParameter=http}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                            <Button Style="{StaticResource SecondaryButton}" Height="32" Margin="10,0,0,0"
+                                                    VerticalAlignment="Center" Command="{Binding DetectCommand}"
+                                                    Content="{Binding DetectButtonText}" />
+                                        </StackPanel>
 
                                         <Grid Margin="0,16,0,0">
                                             <Grid.ColumnDefinitions>
@@ -1127,48 +1422,6 @@
                                                 <PasswordBox x:Name="ProxyPasswordBox" PasswordChanged="ProxyPasswordBox_PasswordChanged" />
                                             </StackPanel>
                                         </Grid>
-
-                                        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
-                                            <Button Style="{StaticResource PrimaryButton}" Command="{Binding TestCommand}" Content="测试连接" />
-                                            <Button Style="{StaticResource SecondaryButton}" Command="{Binding DetectCommand}" Content="自动检测本地代理" Margin="8,0,0,0" />
-                                        </StackPanel>
-
-                                        <!-- 测试结果 -->
-                                        <ctrl:AnimatedDrawer IsOpen="{Binding TestResult, Converter={StaticResource ToBool}}" SlideDistance="6">
-                                            <Border Margin="0,14,0,0" CornerRadius="6" Padding="12,9" BorderThickness="1">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding TestOk}" Value="True">
-                                                                <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
-                                                                <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding TestOk}" Value="False">
-                                                                <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
-                                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBorder}" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                                <TextBlock Text="{Binding TestResult}" TextWrapping="Wrap" FontSize="12">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding TestOk}" Value="True">
-                                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding TestOk}" Value="False">
-                                                                    <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </Border>
-                                        </ctrl:AnimatedDrawer>
                                     </StackPanel>
                                 </Border>
 
