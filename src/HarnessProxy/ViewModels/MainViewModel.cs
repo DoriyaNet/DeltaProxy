@@ -757,8 +757,8 @@ public sealed class MainViewModel : ObservableObject
         var proxy = BuildProxy();
         if (proxy is null)
         {
-            Fail("代理配置无效", "请在「代理设置」中填写正确的代理地址和端口");
-            SelectedPage = "proxy";
+            Fail("代理配置无效", "请在「设置」中填写正确的代理地址和端口");
+            SelectedPage = "settings";
             return;
         }
 
@@ -804,7 +804,7 @@ public sealed class MainViewModel : ObservableObject
 
         if (!proxyReady)
         {
-            Fail("无法连接本地代理", $"{proxy.Display} 未响应，请确认 Clash / v2rayN 等代理软件已启动，或在「代理设置」中点击「自动检测」");
+            Fail("无法连接本地代理", $"{proxy.Display} 未响应，请确认 Clash / v2rayN 等代理软件已启动，或在「设置」中点击「自动检测」");
             Log.Error($"本地代理 {proxy.Display} 无法连接");
             return;
         }

@@ -75,8 +75,6 @@
                                          IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=home}" />
                             <RadioButton Style="{StaticResource NavButton}" Tag="&#xE8F1;" Content="规则库" GroupName="nav"
                                          IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=catalog}" />
-                            <RadioButton Style="{StaticResource NavButton}" Tag="&#xE774;" Content="代理设置" GroupName="nav"
-                                         IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=proxy}" />
                             <RadioButton Style="{StaticResource NavButton}" Tag="&#xE9D9;" Content="连接统计" GroupName="nav"
                                          IsChecked="{Binding SelectedPage, Converter={StaticResource EqBool}, ConverterParameter=stats}" />
                             <RadioButton Style="{StaticResource NavButton}" Tag="&#xE81C;" Content="运行日志" GroupName="nav"
@@ -782,131 +780,6 @@
                             </Border>
                         </Grid>
 
-                        <!-- ========== 2. 代理设置 ========== -->
-                        <ScrollViewer Style="{StaticResource PageScroll}"
-                                      Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=proxy}">
-                            <StackPanel>
-                                <TextBlock Text="代理设置" Style="{StaticResource PageTitle}" Margin="0,0,0,16" />
-
-                                <Border Style="{StaticResource Card}" Padding="20">
-                                    <StackPanel>
-                                        <TextBlock Text="协议" Style="{StaticResource Label}" />
-                                        <Border HorizontalAlignment="Left" CornerRadius="6" Background="{DynamicResource SegmentBg}"
-                                                BorderBrush="{DynamicResource BorderDefault}" BorderThickness="1" Padding="1">
-                                            <StackPanel Orientation="Horizontal">
-                                                <RadioButton Style="{StaticResource SegmentButton}" Content="SOCKS5" GroupName="ptype"
-                                                             IsChecked="{Binding ProxyType, Converter={StaticResource EqBool}, ConverterParameter=socks5}" />
-                                                <RadioButton Style="{StaticResource SegmentButton}" Content="HTTP" GroupName="ptype"
-                                                             IsChecked="{Binding ProxyType, Converter={StaticResource EqBool}, ConverterParameter=http}" />
-                                            </StackPanel>
-                                        </Border>
-
-                                        <Grid Margin="0,16,0,0">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="12" />
-                                                <ColumnDefinition Width="130" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock Text="地址" Style="{StaticResource Label}" />
-                                                <TextBox Text="{Binding ProxyHost, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource MonoFont}" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="2">
-                                                <TextBlock Text="端口" Style="{StaticResource Label}" />
-                                                <TextBox Text="{Binding ProxyPort, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource MonoFont}" />
-                                            </StackPanel>
-                                        </Grid>
-
-                                        <Grid Margin="0,14,0,0">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="12" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock Text="用户名（可选）" Style="{StaticResource Label}" />
-                                                <TextBox Text="{Binding ProxyUser, UpdateSourceTrigger=PropertyChanged}" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="2">
-                                                <TextBlock Text="密码（可选）" Style="{StaticResource Label}" />
-                                                <PasswordBox x:Name="ProxyPasswordBox" PasswordChanged="ProxyPasswordBox_PasswordChanged" />
-                                            </StackPanel>
-                                        </Grid>
-
-                                        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
-                                            <Button Style="{StaticResource PrimaryButton}" Command="{Binding TestCommand}" Content="测试连接" />
-                                            <Button Style="{StaticResource SecondaryButton}" Command="{Binding DetectCommand}" Content="自动检测本地代理" Margin="8,0,0,0" />
-                                        </StackPanel>
-
-                                        <!-- 测试结果 -->
-                                        <Border Margin="0,14,0,0" CornerRadius="6" Padding="12,9" BorderThickness="1"
-                                                Visibility="{Binding TestResult, Converter={StaticResource BoolVis}}">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding TestOk}" Value="True">
-                                                            <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
-                                                            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding TestOk}" Value="False">
-                                                            <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
-                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBorder}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <TextBlock Text="{Binding TestResult}" TextWrapping="Wrap" FontSize="12">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding TestOk}" Value="True">
-                                                                <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding TestOk}" Value="False">
-                                                                <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Border>
-                                    </StackPanel>
-                                </Border>
-
-                                <!-- 自动检测结果 -->
-                                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16"
-                                        Visibility="{Binding DetectText, Converter={StaticResource BoolVis}}">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding DetectText}" Style="{StaticResource SubText}" />
-                                        <ItemsControl ItemsSource="{Binding DetectedProxies}" Margin="0,8,0,0">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="{x:Type core:DetectedProxy}">
-                                                    <Button Margin="0,6,0,0" HorizontalContentAlignment="Stretch"
-                                                            Command="{Binding DataContext.ApplyDetectedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                            CommandParameter="{Binding}">
-                                                        <Button.Style>
-                                                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-                                                                <Setter Property="HorizontalAlignment" Value="Stretch" />
-                                                                <Setter Property="Height" Value="36" />
-                                                            </Style>
-                                                        </Button.Style>
-                                                        <DockPanel>
-                                                            <TextBlock DockPanel.Dock="Right" Text="使用" FontWeight="Medium" Foreground="{DynamicResource TextPrimary}" />
-                                                            <Ellipse Width="6" Height="6" Fill="{DynamicResource Success}" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                                            <TextBlock Text="{Binding Display}" FontFamily="{StaticResource MonoFont}" FontSize="12.5" VerticalAlignment="Center" />
-                                                        </DockPanel>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                        </ScrollViewer>
-
                         <!-- ========== 3. 连接统计 ========== -->
                         <Grid Margin="28,8,28,20"
                               Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=stats}">
@@ -1101,7 +974,125 @@
                             <StackPanel>
                                 <TextBlock Text="设置" Style="{StaticResource PageTitle}" Margin="0,0,0,18" />
 
-                                <TextBlock Text="外观" Style="{StaticResource SectionTitle}" Margin="2,0,0,8" />
+                                <TextBlock Text="代理" Style="{StaticResource SectionTitle}" Margin="2,0,0,8" />
+                                <Border Style="{StaticResource Card}" Padding="20">
+                                    <StackPanel>
+                                        <TextBlock Text="协议" Style="{StaticResource Label}" />
+                                        <Border HorizontalAlignment="Left" CornerRadius="6" Background="{DynamicResource SegmentBg}"
+                                                BorderBrush="{DynamicResource BorderDefault}" BorderThickness="1" Padding="1">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton Style="{StaticResource SegmentButton}" Content="SOCKS5" GroupName="ptype"
+                                                             IsChecked="{Binding ProxyType, Converter={StaticResource EqBool}, ConverterParameter=socks5}" />
+                                                <RadioButton Style="{StaticResource SegmentButton}" Content="HTTP" GroupName="ptype"
+                                                             IsChecked="{Binding ProxyType, Converter={StaticResource EqBool}, ConverterParameter=http}" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Grid Margin="0,16,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="12" />
+                                                <ColumnDefinition Width="130" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="地址" Style="{StaticResource Label}" />
+                                                <TextBox Text="{Binding ProxyHost, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource MonoFont}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="端口" Style="{StaticResource Label}" />
+                                                <TextBox Text="{Binding ProxyPort, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource MonoFont}" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Grid Margin="0,14,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="12" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="用户名（可选）" Style="{StaticResource Label}" />
+                                                <TextBox Text="{Binding ProxyUser, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="密码（可选）" Style="{StaticResource Label}" />
+                                                <PasswordBox x:Name="ProxyPasswordBox" PasswordChanged="ProxyPasswordBox_PasswordChanged" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                                            <Button Style="{StaticResource PrimaryButton}" Command="{Binding TestCommand}" Content="测试连接" />
+                                            <Button Style="{StaticResource SecondaryButton}" Command="{Binding DetectCommand}" Content="自动检测本地代理" Margin="8,0,0,0" />
+                                        </StackPanel>
+
+                                        <!-- 测试结果 -->
+                                        <Border Margin="0,14,0,0" CornerRadius="6" Padding="12,9" BorderThickness="1"
+                                                Visibility="{Binding TestResult, Converter={StaticResource BoolVis}}">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBg}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding TestOk}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorder}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding TestOk}" Value="False">
+                                                            <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource DangerBorder}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding TestResult}" TextWrapping="Wrap" FontSize="12">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding TestOk}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding TestOk}" Value="False">
+                                                                <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 自动检测结果 -->
+                                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="16"
+                                        Visibility="{Binding DetectText, Converter={StaticResource BoolVis}}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding DetectText}" Style="{StaticResource SubText}" />
+                                        <ItemsControl ItemsSource="{Binding DetectedProxies}" Margin="0,8,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type core:DetectedProxy}">
+                                                    <Button Margin="0,6,0,0" HorizontalContentAlignment="Stretch"
+                                                            Command="{Binding DataContext.ApplyDetectedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                                                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                                                <Setter Property="Height" Value="36" />
+                                                            </Style>
+                                                        </Button.Style>
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Right" Text="使用" FontWeight="Medium" Foreground="{DynamicResource TextPrimary}" />
+                                                            <Ellipse Width="6" Height="6" Fill="{DynamicResource Success}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding Display}" FontFamily="{StaticResource MonoFont}" FontSize="12.5" VerticalAlignment="Center" />
+                                                        </DockPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock Text="外观" Style="{StaticResource SectionTitle}" Margin="2,20,0,8" />
                                 <Border Style="{StaticResource Card}" Padding="0">
                                     <DockPanel Margin="18,14">
                                         <Border DockPanel.Dock="Right" CornerRadius="6" Background="{DynamicResource SegmentBg}"
@@ -1197,56 +1188,24 @@
                         </ScrollViewer>
 
                         <!-- ========== 7. 关于 ========== -->
-                        <ScrollViewer Style="{StaticResource PageScroll}"
-                                      Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=about}">
-                            <StackPanel>
-                                <Border Style="{StaticResource Card}" Padding="20">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Border Width="44" Height="44" CornerRadius="10" Background="{DynamicResource LogoBg}">
-                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE945;" FontSize="22" Foreground="{DynamicResource LogoFg}" />
+                        <Grid Visibility="{Binding SelectedPage, Converter={StaticResource EqVis}, ConverterParameter=about}">
+                            <Border Style="{StaticResource Card}" Padding="24,20"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,28">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="44" Height="44" CornerRadius="10" Background="{DynamicResource LogoBg}">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE945;" FontSize="22" Foreground="{DynamicResource LogoFg}" />
+                                    </Border>
+                                    <StackPanel Margin="16,0,0,0" VerticalAlignment="Center" Orientation="Horizontal">
+                                        <TextBlock Text="HarnessProxy" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Border Background="{DynamicResource TagBg}" BorderBrush="{DynamicResource TagBorder}"
+                                                BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding AppVersion}" FontFamily="{StaticResource MonoFont}"
+                                                       FontSize="11" Foreground="{DynamicResource TextSecondary}" />
                                         </Border>
-                                        <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="HarnessProxy" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                <Border Background="{DynamicResource TagBg}" BorderBrush="{DynamicResource TagBorder}"
-                                                        BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding AppVersion}" FontFamily="{StaticResource MonoFont}"
-                                                               FontSize="11" Foreground="{DynamicResource TextSecondary}" />
-                                                </Border>
-                                            </StackPanel>
-                                            <TextBlock Text="Antigravity / Codex / GitHub 本地代理加速器 · 透明 SNI 转发，不解密 HTTPS"
-                                                       Style="{StaticResource SubText}" Margin="0,4,0,0" />
-                                        </StackPanel>
                                     </StackPanel>
-                                </Border>
-
-                                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="20">
-                                    <StackPanel>
-                                        <TextBlock Text="工作原理" FontSize="14" FontWeight="SemiBold" />
-                                        <TextBlock Style="{StaticResource SubText}" Margin="0,10,0,0" LineHeight="21">
-                                            1. 开启加速时，将勾选域名写入 hosts 指向 127.0.0.1 / ::1。<LineBreak />
-                                            2. 在本机 443 端口读取 TLS 握手中的明文 SNI（目标域名）。<LineBreak />
-                                            3. 经由本地 SOCKS5 / HTTP 代理建立隧道并原样转发加密流量。<LineBreak />
-                                            全程不安装根证书、不解密 HTTPS；停止或退出时自动还原 hosts。
-                                        </TextBlock>
-                                    </StackPanel>
-                                </Border>
-
-                                <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="20">
-                                    <StackPanel>
-                                        <TextBlock Text="常见问题" FontSize="14" FontWeight="SemiBold" />
-                                        <TextBlock Style="{StaticResource SubText}" Margin="0,10,0,0" LineHeight="21">
-                                            <Run Text="加速后仍连不上？" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
-                                            旧连接不会自动切换，点击「重启 Antigravity」即可。<LineBreak />
-                                            <Run Text="443 端口被占用？" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
-                                            请先关闭 Steam++ 加速、IIS 或 VMware 共享等占用 443 的服务。<LineBreak />
-                                            <Run Text="出现转发回环？" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
-                                            代理软件读取了系统 hosts，请在代理配置中关闭 use-system-hosts。
-                                        </TextBlock>
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                        </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                     </Grid>
                 </Grid>
             </Grid>
