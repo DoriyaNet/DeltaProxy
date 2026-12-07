@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Xml.Linq;
 using DeltaProxy;
 using DeltaProxy.Controls;
@@ -793,6 +794,31 @@ await Test("Dark, Light, and Theme XAML resource dictionaries load cleanly", () 
     Assert(dark.Count > 0 && light.Count > 0 && theme.Count > 0, "Theme resource dictionaries should not be empty");
     Assert(dark.Contains("WarnBorder") && light.Contains("WarnBorder"), "Both Dark and Light themes must define WarnBorder");
     Assert(dark.Contains("AppLogoImage") && light.Contains("AppLogoImage"), "Both Dark and Light themes must define AppLogoImage");
+
+    string[] chartKeys =
+    {
+        "ChartCardBg", "ChartCardBorder", "ChartPlotBg", "ChartGridLine",
+        "ChartAxisLine", "ChartAxisText", "ChartTitleText",
+        "ChartDownStroke", "ChartDownFillTop", "ChartDownFillBottom",
+        "ChartUpStroke", "ChartUpFillTop", "ChartUpFillBottom",
+        "ChartHoverGuide", "ChartTooltipBg", "ChartTooltipBorder"
+    };
+    foreach (var key in chartKeys)
+    {
+        Assert(dark.Contains(key), $"Dark theme missing {key}");
+        Assert(light.Contains(key), $"Light theme missing {key}");
+    }
+
+    var darkCard = ((SolidColorBrush)dark["ChartCardBg"]).Color;
+    var darkStroke = ((SolidColorBrush)dark["ChartDownStroke"]).Color;
+    Assert(darkCard.R < 30 && darkCard.G < 30 && darkCard.B < 30, "Dark ChartCardBg should be near-black");
+    Assert(darkStroke.G > darkStroke.R && darkStroke.G > darkStroke.B, "Dark ChartDownStroke should be green-dominant");
+
+    var lightCard = ((SolidColorBrush)light["ChartCardBg"]).Color;
+    var lightStroke = ((SolidColorBrush)light["ChartDownStroke"]).Color;
+    Assert(lightCard.R > 240 && lightCard.G > 240 && lightCard.B > 240, "Light ChartCardBg should be white");
+    Assert(lightStroke.R > lightStroke.G && lightStroke.B > lightStroke.G, "Light ChartDownStroke should be pink/rose");
+
     Assert(theme.Contains("SlidingSegmentButton"), "Theme.xaml missing SlidingSegmentButton style");
     Assert(theme.Contains("ToggleSwitch"), "Theme.xaml missing ToggleSwitch style");
 }));
@@ -969,6 +995,71 @@ await Test("App startup and manual reopen rules respect StartMinimized and ShowW
     Assert(!App.ShouldShowWindowOnManualReopen(startMinimized: true, showWindowOnManualLaunch: false), "Reopen when StartMinimized=true and ShowWindowOnManualLaunch=false should stay in tray");
     return Task.CompletedTask;
 });
+
+await Test("TrafficChart computes nice Y bounds and renders inside AnimatedDrawer cleanly", () => RunOnStaAsync(() =>
+{
+    Assert(TrafficChart.ComputeNiceMaxY(0) == 10 * 1024, $"Expected 10 KB/s min ceiling, got {TrafficChart.ComputeNiceMaxY(0)}");
+    Assert(TrafficChart.ComputeNiceMaxY(15000) >= 15000, "NiceMaxY should exceed raw value");
+    Assert(TrafficChart.ComputeNiceMaxY(2 * 1024 * 1024) > 2 * 1024 * 1024, "NiceMaxY should add headroom above 2 MB/s");
+    Assert(TrafficChart.FormatAxisSpeed(0) == "0", $"Expected '0', got '{TrafficChart.FormatAxisSpeed(0)}'");
+    Assert(TrafficChart.FormatAxisSpeed(10 * 1024).Contains("KB/s"), "Expected KB/s formatting");
+
+    var dark = new ResourceDictionary { Source = new Uri("pack://application:,,,/DeltaProxy;component/Themes/Dark.xaml", UriKind.Absolute) };
+    var light = new ResourceDictionary { Source = new Uri("pack://application:,,,/DeltaProxy;component/Themes/Light.xaml", UriKind.Absolute) };
+
+    var chart = new TrafficChart { Width = 600, Height = 148 };
+    var drawer = new AnimatedDrawer { Child = chart, Width = 600 };
+
+    Assert(drawer.Visibility == Visibility.Collapsed, "Chart drawer should start Collapsed");
+    drawer.Measure(new Size(600, 300));
+    Assert(drawer.DesiredSize.Height == 0, "Closed chart drawer should measure 0 height");
+
+    drawer.IsOpen = true;
+    Assert(drawer.Visibility == Visibility.Visible, "Open chart drawer should be Visible");
+    drawer.Measure(new Size(600, 300));
+    Assert(Math.Abs(drawer.DesiredSize.Height - 148) < 0.1, $"Expected 148 height, got {drawer.DesiredSize.Height}");
+
+    void ApplyThemeBrushes(ResourceDictionary dict)
+    {
+        chart.PlotBackground = (Brush)dict["ChartPlotBg"];
+        chart.GridBrush = (Brush)dict["ChartGridLine"];
+        chart.AxisBrush = (Brush)dict["ChartAxisLine"];
+        chart.AxisTextBrush = (Brush)dict["ChartAxisText"];
+        chart.DownStrokeBrush = (Brush)dict["ChartDownStroke"];
+        chart.DownFillTopBrush = (Brush)dict["ChartDownFillTop"];
+        chart.DownFillBottomBrush = (Brush)dict["ChartDownFillBottom"];
+        chart.UpStrokeBrush = (Brush)dict["ChartUpStroke"];
+        chart.UpFillTopBrush = (Brush)dict["ChartUpFillTop"];
+        chart.UpFillBottomBrush = (Brush)dict["ChartUpFillBottom"];
+        chart.HoverGuideBrush = (Brush)dict["ChartHoverGuide"];
+        chart.TooltipBackground = (Brush)dict["ChartTooltipBg"];
+        chart.TooltipBorderBrush = (Brush)dict["ChartTooltipBorder"];
+    }
+
+    var sampleSets = new List<IReadOnlyList<TrafficSample>>
+    {
+        Array.Empty<TrafficSample>(),
+        new[] { new TrafficSample(DateTime.Now, 4096, 1024) },
+        Enumerable.Range(0, 60)
+            .Select(i => new TrafficSample(DateTime.Now.AddSeconds(i - 59), (i % 15) * 120_000L, (i % 9) * 32_000L))
+            .ToList()
+    };
+
+    var rtb = new RenderTargetBitmap(600, 160, 96, 96, PixelFormats.Pbgra32);
+    foreach (var dict in new[] { dark, light })
+    {
+        ApplyThemeBrushes(dict);
+        for (int idx = 0; idx < sampleSets.Count; idx++)
+        {
+            chart.Samples = sampleSets[idx];
+            chart.Version = idx + 1;
+            drawer.Measure(new Size(600, 300));
+            drawer.Arrange(new Rect(0, 0, 600, 148));
+            drawer.UpdateLayout();
+            rtb.Render(drawer);
+        }
+    }
+}));
 
 Console.WriteLine($"\nResult: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;

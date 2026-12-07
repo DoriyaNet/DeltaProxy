@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
+using DeltaProxy.Controls;
 using DeltaProxy.Core;
 using DeltaProxy.Themes;
 using Microsoft.Win32;
@@ -389,7 +390,7 @@ public sealed class MainViewModel : ObservableObject
         OpenDataFolderCommand = new RelayCommand(() => OpenPath(AppPaths.DataDirectory));
         RestoreHostsCommand = new RelayCommand(RestoreHosts);
         RestartAntigravityCommand = RelayCommand.Async(RestartAntigravityAsync);
-        ResetStatsCommand = new RelayCommand(() => { _server.ResetStats(); _lastUp = _lastDown = 0; HostStats.Clear(); });
+        ResetStatsCommand = new RelayCommand(() => { _server.ResetStats(); _lastUp = _lastDown = 0; HostStats.Clear(); ResetTrafficHistory(seedZero: IsAccelerating); });
         ToggleGroupExpandCommand = new RelayCommand(p => { if (p is DomainGroupViewModel g) g.IsExpanded = !g.IsExpanded; });
         ToggleServiceExpandCommand = new RelayCommand(p => { if (p is DomainServiceViewModel s) s.IsExpanded = !s.IsExpanded; });
         SelectAllServiceGroupsCommand = new RelayCommand(p => { if (p is DomainServiceViewModel s) s.SelectAllGroups(); });
@@ -549,9 +550,16 @@ public sealed class MainViewModel : ObservableObject
     public string QuickAddDomainText { get => _quickAddDomainText; private set => Set(ref _quickAddDomainText, value); }
 
     // ===================== 统计 =====================
+    public const int TrafficHistoryCapacity = 60;
+    private readonly List<TrafficSample> _trafficHistory = new(TrafficHistoryCapacity);
+    private int _trafficHistoryVersion;
+    private string _trafficPeakText = "0 B/s";
     private string _upSpeed = "0 B/s", _downSpeed = "0 B/s", _totalTraffic = "0 B";
     private int _activeConnections;
     private long _totalConnections;
+    public IReadOnlyList<TrafficSample> TrafficHistory => _trafficHistory;
+    public int TrafficHistoryVersion { get => _trafficHistoryVersion; private set => Set(ref _trafficHistoryVersion, value); }
+    public string TrafficPeakText { get => _trafficPeakText; private set => Set(ref _trafficPeakText, value); }
     public string UpSpeed { get => _upSpeed; private set => Set(ref _upSpeed, value); }
     public string DownSpeed { get => _downSpeed; private set => Set(ref _downSpeed, value); }
     public string TotalTraffic { get => _totalTraffic; private set => Set(ref _totalTraffic, value); }
@@ -988,6 +996,7 @@ public sealed class MainViewModel : ObservableObject
 
         _lastUp = Interlocked.Read(ref _server.BytesUp);
         _lastDown = Interlocked.Read(ref _server.BytesDown);
+        ResetTrafficHistory(seedZero: true);
         IsStatusError = false;
         IsAccelerating = true;
         StatusText = "加速中";
@@ -1031,13 +1040,18 @@ public sealed class MainViewModel : ObservableObject
     {
         long up = Interlocked.Read(ref _server.BytesUp);
         long down = Interlocked.Read(ref _server.BytesDown);
-        UpSpeed = FormatBytes(Math.Max(0, up - _lastUp)) + "/s";
-        DownSpeed = FormatBytes(Math.Max(0, down - _lastDown)) + "/s";
+        long upDelta = Math.Max(0, up - _lastUp);
+        long downDelta = Math.Max(0, down - _lastDown);
+        UpSpeed = FormatBytes(upDelta) + "/s";
+        DownSpeed = FormatBytes(downDelta) + "/s";
         _lastUp = up;
         _lastDown = down;
         TotalTraffic = FormatBytes(up + down);
         ActiveConnections = _server.ActiveConnections;
         TotalConnections = Interlocked.Read(ref _server.TotalConnections);
+
+        if (IsAccelerating)
+            RecordTrafficSample(downDelta, upDelta);
 
         foreach (var s in _server.HostStats.Values.OrderByDescending(s => s.LastSeen))
         {
@@ -1052,6 +1066,35 @@ public sealed class MainViewModel : ObservableObject
             vm.LastSeen = s.LastSeen.ToString("HH:mm:ss");
             vm.Error = s.LastError;
         }
+    }
+
+    internal void ResetTrafficHistory(bool seedZero = false)
+    {
+        _trafficHistory.Clear();
+        if (seedZero)
+            _trafficHistory.Add(new TrafficSample(DateTime.Now, 0, 0));
+        TrafficPeakText = "0 B/s";
+        TrafficHistoryVersion++;
+    }
+
+    internal void RecordTrafficSample(long downBytesPerSec, long upBytesPerSec)
+    {
+        long safeDown = Math.Max(0, downBytesPerSec);
+        long safeUp = Math.Max(0, upBytesPerSec);
+        _trafficHistory.Add(new TrafficSample(DateTime.Now, safeDown, safeUp));
+        while (_trafficHistory.Count > TrafficHistoryCapacity)
+            _trafficHistory.RemoveAt(0);
+
+        long peak = 0;
+        for (int i = 0; i < _trafficHistory.Count; i++)
+        {
+            var s = _trafficHistory[i];
+            if (s.DownBytesPerSec > peak) peak = s.DownBytesPerSec;
+            if (s.UpBytesPerSec > peak) peak = s.UpBytesPerSec;
+        }
+
+        TrafficPeakText = FormatBytes(peak) + "/s";
+        TrafficHistoryVersion++;
     }
 
     public static string FormatBytes(long b)

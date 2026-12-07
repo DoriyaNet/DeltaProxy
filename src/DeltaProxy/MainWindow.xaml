@@ -64,14 +64,18 @@
                         BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,1,0"
                         SnapsToDevicePixels="True">
                     <DockPanel LastChildFill="True">
-                        <!-- 极简 Brand -->
-                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,14,14,18">
-                            <Image Source="{DynamicResource AppLogoImage}" Width="28" Height="28"
-                                   RenderOptions.BitmapScalingMode="NearestNeighbor"
-                                   VerticalAlignment="Center" SnapsToDevicePixels="True" />
-                            <TextBlock Text="DeltaProxy" FontSize="14" FontWeight="SemiBold"
-                                       VerticalAlignment="Center" Margin="10,0,0,0" />
-                        </StackPanel>
+                        <!-- Brand：大号图标 + 标题，几乎贴合侧边栏左右边缘 -->
+                        <Border DockPanel.Dock="Top" Margin="10,14,10,16">
+                            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Image Source="{DynamicResource AppLogoImage}" Width="42" Height="42"
+                                           RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                           VerticalAlignment="Center" SnapsToDevicePixels="True" />
+                                    <TextBlock Text="DeltaProxy" FontSize="21" FontWeight="Bold"
+                                               VerticalAlignment="Center" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </Viewbox>
+                        </Border>
 
                         <!-- 扁平导航 + 统一滑动指示条 -->
                         <Grid x:Name="NavHost" VerticalAlignment="Top">
@@ -384,6 +388,58 @@
                                         </StackPanel>
                                     </Grid>
                                 </Border>
+
+                                <!-- 实时动态流量图（开启加速后平滑展开；暗色黑绿 / 亮色白粉） -->
+                                <ctrl:AnimatedDrawer IsOpen="{Binding IsAccelerating}" SlideDistance="8"
+                                                     OpenDurationMs="280" CloseDurationMs="210">
+                                    <Border Margin="0,10,0,0" CornerRadius="11" BorderThickness="1" Padding="14,11,14,10"
+                                            Background="{DynamicResource ChartCardBg}"
+                                            BorderBrush="{DynamicResource ChartCardBorder}"
+                                            SnapsToDevicePixels="True">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,8">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Ellipse Width="7" Height="7" Fill="{DynamicResource ChartDownStroke}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="下载" FontSize="11" Foreground="{DynamicResource ChartAxisText}" Margin="5,0,4,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding DownSpeed}" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource ChartDownStroke}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                                                    <Border Width="10" Height="2" Background="{DynamicResource ChartUpStroke}" CornerRadius="1" VerticalAlignment="Center" />
+                                                    <TextBlock Text="上传" FontSize="11" Foreground="{DynamicResource ChartAxisText}" Margin="5,0,4,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding UpSpeed}" FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource ChartUpStroke}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="峰值" FontSize="11" Foreground="{DynamicResource ChartAxisText}" Margin="0,0,4,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding TrafficPeakText}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                                               Foreground="{DynamicResource ChartTitleText}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="实时流量" FontSize="12" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource ChartTitleText}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="60s" FontFamily="{StaticResource MonoFont}" FontSize="10.5"
+                                                               Foreground="{DynamicResource ChartAxisText}" Margin="7,1,0,0" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <ctrl:TrafficChart Height="148"
+                                                               Samples="{Binding TrafficHistory}"
+                                                               Version="{Binding TrafficHistoryVersion}"
+                                                               Capacity="60"
+                                                               IsLive="{Binding IsAccelerating}"
+                                                               PlotBackground="{DynamicResource ChartPlotBg}"
+                                                               GridBrush="{DynamicResource ChartGridLine}"
+                                                               AxisBrush="{DynamicResource ChartAxisLine}"
+                                                               AxisTextBrush="{DynamicResource ChartAxisText}"
+                                                               DownStrokeBrush="{DynamicResource ChartDownStroke}"
+                                                               DownFillTopBrush="{DynamicResource ChartDownFillTop}"
+                                                               DownFillBottomBrush="{DynamicResource ChartDownFillBottom}"
+                                                               UpStrokeBrush="{DynamicResource ChartUpStroke}"
+                                                               UpFillTopBrush="{DynamicResource ChartUpFillTop}"
+                                                               UpFillBottomBrush="{DynamicResource ChartUpFillBottom}"
+                                                               HoverGuideBrush="{DynamicResource ChartHoverGuide}"
+                                                               TooltipBackground="{DynamicResource ChartTooltipBg}"
+                                                               TooltipBorderBrush="{DynamicResource ChartTooltipBorder}"
+                                                               LabelFontFamily="{StaticResource MonoFont}" />
+                                        </StackPanel>
+                                    </Border>
+                                </ctrl:AnimatedDrawer>
 
                                 <!-- 分类筛选栏（带滑动胶囊指示器） -->
                                 <Border HorizontalAlignment="Left" Margin="0,18,0,10" CornerRadius="6" Background="{DynamicResource SegmentBg}"
@@ -1534,10 +1590,10 @@
                             <Grid.RenderTransform>
                                 <TranslateTransform X="0" Y="0" />
                             </Grid.RenderTransform>
-                            <Border Style="{StaticResource Card}" Padding="24,20"
+                            <Border Style="{StaticResource Card}" Padding="28,22"
                                     HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,28">
                                 <StackPanel Orientation="Horizontal">
-                                    <Border Width="48" Height="48" CornerRadius="10" Background="Transparent"
+                                    <Border Width="58" Height="58" CornerRadius="10" Background="Transparent"
                                             RenderTransformOrigin="0.5,0.5">
                                         <Border.RenderTransform>
                                             <ScaleTransform ScaleX="1" ScaleY="1" />
@@ -1586,12 +1642,12 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </Border.Style>
-                                        <Image Source="{DynamicResource AppLogoImage}" Width="46" Height="46"
+                                        <Image Source="{DynamicResource AppLogoImage}" Width="56" Height="56"
                                                RenderOptions.BitmapScalingMode="NearestNeighbor"
                                                SnapsToDevicePixels="True" />
                                     </Border>
                                     <StackPanel Margin="16,0,0,0" VerticalAlignment="Center" Orientation="Horizontal">
-                                        <TextBlock Text="DeltaProxy" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Text="DeltaProxy" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" />
                                         <Border Background="{DynamicResource TagBg}" BorderBrush="{DynamicResource TagBorder}"
                                                 BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding AppVersion}" FontFamily="{StaticResource MonoFont}"

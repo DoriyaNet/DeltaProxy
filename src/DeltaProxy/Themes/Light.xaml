@@ -109,4 +109,22 @@
     <SolidColorBrush x:Key="LogoFg" Color="#FFFFFF" />
     <BitmapImage x:Key="AppLogoImage" UriSource="pack://application:,,,/DeltaProxy;component/Assets/app-light.png" />
 
+    <!-- 实时流量图（白粉配色） -->
+    <SolidColorBrush x:Key="ChartCardBg" Color="#F5FFFFFF" />
+    <SolidColorBrush x:Key="ChartCardBorder" Color="#FBCFE8" />
+    <SolidColorBrush x:Key="ChartPlotBg" Color="#FFFDFEFF" />
+    <SolidColorBrush x:Key="ChartGridLine" Color="#FCE7F3" />
+    <SolidColorBrush x:Key="ChartAxisLine" Color="#F9A8D4" />
+    <SolidColorBrush x:Key="ChartAxisText" Color="#9D4D72" />
+    <SolidColorBrush x:Key="ChartTitleText" Color="#831843" />
+    <SolidColorBrush x:Key="ChartDownStroke" Color="#EC4899" />
+    <SolidColorBrush x:Key="ChartDownFillTop" Color="#42EC4899" />
+    <SolidColorBrush x:Key="ChartDownFillBottom" Color="#05EC4899" />
+    <SolidColorBrush x:Key="ChartUpStroke" Color="#F472B6" />
+    <SolidColorBrush x:Key="ChartUpFillTop" Color="#26F472B6" />
+    <SolidColorBrush x:Key="ChartUpFillBottom" Color="#03F472B6" />
+    <SolidColorBrush x:Key="ChartHoverGuide" Color="#55EC4899" />
+    <SolidColorBrush x:Key="ChartTooltipBg" Color="#F5FFFFFF" />
+    <SolidColorBrush x:Key="ChartTooltipBorder" Color="#F9A8D4" />
+
 </ResourceDictionary>

@@ -1,34 +1,111 @@
-# DeltaProxy — Antigravity / Codex / GitHub 网络加速器
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg" />
+    <img src="docs/assets/banner-light.svg" alt="DeltaProxy" />
+  </picture>
+</p>
 
-类 Steam++（Watt Toolkit）风格的 Windows 桌面工具，让 Antigravity、Codex (OpenAI) 与 GitHub 的登录、API / Agent 请求及资源下载通过本地 **SOCKS5 / HTTP** 代理转发。
+<h1 align="center">DeltaProxy</h1>
 
-## 功能特点
+<p align="center">
+  A transparent SNI proxy accelerator for Windows — route Antigravity, Codex (OpenAI), GitHub, and custom domains through your local SOCKS5 / HTTP proxy without installing root certificates.
+</p>
 
-- **纯 SNI 透明转发，无需安装根证书**：监听本机 `443`（可选 `80`）端口，仅读取 TLS 握手中的明文 SNI，通过上游 SOCKS5（`ATYP=3` 远程域名解析）或 HTTP `CONNECT` 原样转发加密流量，不解密 HTTPS，兼容 HTTP/2、gRPC、证书校验。
-- **类 Steam++ 分类与三级树状加速结构（支持深色/浅色主题与亚克力毛玻璃效果）**：支持「全部服务 / AI 编程 / 代码平台 / 规则库」顶部分类筛选，以及「一级平台服务（Antigravity、Codex、GitHub 及用户自定义服务）→ 二级功能子项（登录认证、模型服务、网页/API、Raw/Release、Copilot 等）→ 三级域名列表」多级联动开关、推荐默认 / 全选与自定义域名，并支持系统托盘常驻。
-- **v2fly GeoSite 规则库搜索与自定义添加**：内置精选离线规则库与中英文别名搜索（支持服务名、中文别名与域名反查），可一键拉取更新完整 `v2fly/domain-list-community` (`dlc.dat` / `geosite.dat`) 或导入本地规则文件，将任意网站或软件一键加入加速列表。
-- **本地代理自动检测与连通测试**：一键扫描 Clash / Mihomo / Clash Verge / v2rayN / sing-box / NekoRay 等常见本地代理端口，支持用户名/密码认证，并可直接测试通过代理连接 `oauth2.googleapis.com` 的延迟。
-- **可选开机自动启动**：在设置中自由开关开机自启，通过 Windows 任务计划程序以管理员权限静默登录启动（免 UAC 弹窗），并支持开机等待本地代理就绪后自动加速及最小化到托盘。
-- **安全的 hosts 管理**：只修改带 `DeltaProxy` 标记的区块，首次修改自动备份；停止加速、退出程序或异常退出后再次启动时自动清理还原。内置转发回环检测与端口占用进程诊断。
+<p align="center">
+  <a href="https://github.com/DoriyaNet/DeltaProxy/releases/latest">Download (GitHub)</a> ·
+  <a href="https://gitea.rtc.ovh/nekofinley/DeltaProxy/releases">Download (Gitea)</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#get-started">Get started</a> ·
+  <a href="#development">Development</a> ·
+  <a href="https://github.com/DoriyaNet/DeltaProxy/issues">Report an issue</a>
+</p>
 
-## 快速使用
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-1. 前往 Releases（[GitHub](https://github.com/DoriyaNet/DeltaProxy/releases) / [Gitea](https://gitea.rtc.ovh/nekofinley/DeltaProxy/releases)）下载最新版本的单文件可执行程序（Windows x64，需安装 .NET 8 Desktop Runtime，并以管理员权限运行以修改 hosts 与监听 443 端口）。
-2. 在 **「代理设置」** 中填写本地 SOCKS5 / HTTP 代理（或点击 **「自动检测本地代理」**），点击 **「测试连接」** 确认畅通。
-3. 回到 **「网络加速」**，勾选需要加速的分组，点击 **「一键加速」**。
-4. 若 Antigravity 已在运行，点击 **「重启 Antigravity 使其生效」**，让已建立的旧连接重新走代理。
+<p align="center">
+  <a href="https://github.com/DoriyaNet/DeltaProxy/releases/latest">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/DoriyaNet/DeltaProxy?style=for-the-badge&label=Release&color=10B981&labelColor=18181B" />
+      <img src="https://img.shields.io/github/v/release/DoriyaNet/DeltaProxy?style=for-the-badge&label=Release&color=059669&labelColor=E4E4E7" alt="Latest release" height="28" />
+    </picture>
+  </a>
+  <a href="https://github.com/DoriyaNet/DeltaProxy/releases">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/downloads/DoriyaNet/DeltaProxy/total?style=for-the-badge&label=Downloads&color=3B82F6&labelColor=18181B" />
+      <img src="https://img.shields.io/github/downloads/DoriyaNet/DeltaProxy/total?style=for-the-badge&label=Downloads&color=2563EB&labelColor=E4E4E7" alt="Total downloads" height="28" />
+    </picture>
+  </a>
+  <a href="https://github.com/DoriyaNet/DeltaProxy/stargazers">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/stars/DoriyaNet/DeltaProxy?style=for-the-badge&label=Stars&color=F59E0B&labelColor=18181B" />
+      <img src="https://img.shields.io/github/stars/DoriyaNet/DeltaProxy?style=for-the-badge&label=Stars&color=D97706&labelColor=E4E4E7" alt="GitHub stars" height="28" />
+    </picture>
+  </a>
+  <a href="https://github.com/DoriyaNet/DeltaProxy/issues">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/issues/DoriyaNet/DeltaProxy?style=for-the-badge&label=Issues&color=EF4444&labelColor=18181B" />
+      <img src="https://img.shields.io/github/issues/DoriyaNet/DeltaProxy?style=for-the-badge&label=Issues&color=DC2626&labelColor=E4E4E7" alt="Open issues" height="28" />
+    </picture>
+  </a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=for-the-badge&labelColor=18181B" />
+    <img src="https://img.shields.io/badge/Platform-Windows%20x64-0284C7?style=for-the-badge&labelColor=E4E4E7" alt="Platform Windows x64" height="28" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/Runtime-.NET%208-8B5CF6?style=for-the-badge&labelColor=18181B" />
+    <img src="https://img.shields.io/badge/Runtime-.NET%208-512BD4?style=for-the-badge&labelColor=E4E4E7" alt="Runtime .NET 8" height="28" />
+  </picture>
+</p>
 
-## 源码构建与测试
+DeltaProxy brings transparent TLS SNI forwarding, Watt Toolkit (Steam++)-style multi-tier domain rules, v2fly GeoSite lookup, real-time connection statistics, and safe `hosts` management into one native Windows desktop application. Select the services or domains you want to accelerate, connect to your local SOCKS5 or HTTP proxy, and keep TLS end-to-end encrypted without installing any root CA.
 
-环境要求：.NET 8 SDK（Windows x64）。
+## Features
+
+- **Pure SNI transparent forwarding.** Listens locally on port `443` (and optionally port `80`), inspects only the plaintext TLS ClientHello SNI, and relays encrypted traffic verbatim through upstream SOCKS5 (`ATYP=3` remote DNS) or HTTP `CONNECT` with zero root CA and full HTTP/2, gRPC, and certificate-pinning compatibility.
+- **Three-tier service and domain acceleration.** Watt Toolkit (Steam++)-style category filtering (`All Services`, `AI Coding`, `Code Platforms`, `Rule Catalog`), services (`Antigravity`, `Codex (OpenAI)`, `GitHub`, plus custom services), functional sub-groups (auth, model/agent API, web/API, Raw/Release, Copilot, etc.), per-domain toggles, preset defaults, and custom domains.
+- **v2fly GeoSite rule catalog.** Curated offline catalog with bilingual search (service names, Chinese aliases, and reverse domain lookup), one-click update of the full `v2fly/domain-list-community` (`dlc.dat` / `geosite.dat`), and local rule file import.
+- **Local proxy auto-detection and testing.** Scans common ports for Clash, Mihomo, Clash Verge, v2rayN, sing-box, NekoRay, Shadowsocks, v2rayA, and more; supports optional username/password authentication; tests TLS latency directly against `oauth2.googleapis.com`.
+- **Connection statistics and runtime logs.** Per-host connection tracking and color-coded runtime logs with quick access to log and `%APPDATA%\DeltaProxy` data directories.
+- **Safe hosts management and diagnostics.** Edits only the dedicated `DeltaProxy` marker block with automatic first-time backup, restores cleanly on stop, exit, or recovery after unexpected shutdown, and detects forwarding loops and port-occupying processes.
+- **System tray and UAC-free autostart.** Minimize to tray, optional Windows Task Scheduler logon autostart with administrator privileges (no UAC prompt), wait for local proxy readiness before auto-accelerating, and optional main-window display on manual launch.
+- **Dual themes with native backdrop.** Switch between a pure-black dark theme and an Acrylic / Liquid Glass light theme with matching adaptive app icons.
+
+## Get started
+
+> **Prerequisites:** Windows x64, [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0), and Administrator privileges (required to manage the system `hosts` file and bind local port `443`).
+
+1. Download the latest single-file executable from [GitHub Releases](https://github.com/DoriyaNet/DeltaProxy/releases/latest) or [Gitea Releases](https://gitea.rtc.ovh/nekofinley/DeltaProxy/releases).
+2. Open **Settings** and enter your local SOCKS5 / HTTP proxy (or click **Auto-detect**), then run a connection test to confirm connectivity.
+3. Return to **Network Acceleration**, select the services or domain groups you want to route, and enable acceleration.
+4. If Antigravity is already running, use **Restart Antigravity** inside DeltaProxy so existing connections re-establish through the proxy.
+
+## Development
+
+Prerequisites: **.NET 8 SDK** (Windows x64).
 
 ```powershell
-# 构建解决方案
+# Build the solution
 dotnet build DeltaProxy.sln -c Release
 
-# 运行自动化测试（SNI 解析、SOCKS5/HTTP 握手、端到端转发、hosts 幂等性）
+# Run automated tests (SNI parsing, SOCKS5/HTTP handshakes, end-to-end forwarding, GeoSite, hosts idempotency, UI regressions)
 dotnet run --project tests\DeltaProxy.Tests\DeltaProxy.Tests.csproj -c Release
 
-# 发布单文件 exe 到 dist\
+# Publish a single-file executable to dist\
 dotnet publish src\DeltaProxy\DeltaProxy.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist
 ```
+
+DeltaProxy is a C# / WPF / .NET 8 desktop application (`src/DeltaProxy`) paired with a self-contained test runner (`tests/DeltaProxy.Tests`) that verifies TLS SNI parsing, SOCKS5/HTTP handshakes, end-to-end forwarding, GeoSite parsing, `hosts` idempotency, and UI regressions.
+
+## Contributing
+
+Bug reports, domain rule suggestions, and pull requests are welcome. Please search existing issues before opening a new one on [GitHub Issues](https://github.com/DoriyaNet/DeltaProxy/issues), and include steps to reproduce along with relevant logs from `%APPDATA%\DeltaProxy`.
+
+## Acknowledgements
+
+DeltaProxy draws inspiration from and builds upon open-source projects and communities, including:
+
+- [Watt Toolkit (Steam++)](https://github.com/BeyondDimension/SteamTools), for interface and workflow inspiration.
+- [v2fly/domain-list-community](https://github.com/v2fly/domain-list-community), for the GeoSite domain list database.
+- [.NET](https://github.com/dotnet/runtime) and [WPF](https://github.com/dotnet/wpf), for the Windows desktop application stack.
