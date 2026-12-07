@@ -13,7 +13,7 @@
 
 ## 快速使用
 
-1. 前往 [Releases](https://gitea.rtc.ovh/nekofinley/HarnessProxy/releases) 下载最新版本的单文件可执行程序（Windows x64，需安装 .NET 8 Desktop Runtime，并以管理员权限运行以修改 hosts 与监听 443 端口）。
+1. 前往 Releases（[GitHub](https://github.com/DoriyaNet/DeltaProxy/releases) / [Gitea](https://gitea.rtc.ovh/nekofinley/DeltaProxy/releases)）下载最新版本的单文件可执行程序（Windows x64，需安装 .NET 8 Desktop Runtime，并以管理员权限运行以修改 hosts 与监听 443 端口）。
 2. 在 **「代理设置」** 中填写本地 SOCKS5 / HTTP 代理（或点击 **「自动检测本地代理」**），点击 **「测试连接」** 确认畅通。
 3. 回到 **「网络加速」**，勾选需要加速的分组，点击 **「一键加速」**。
 4. 若 Antigravity 已在运行，点击 **「重启 Antigravity 使其生效」**，让已建立的旧连接重新走代理。
