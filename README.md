@@ -1,4 +1,4 @@
-# HarnessProxy — Antigravity / Codex / GitHub 网络加速器
+# DeltaProxy — Antigravity / Codex / GitHub 网络加速器
 
 类 Steam++（Watt Toolkit）风格的 Windows 桌面工具，让 Antigravity、Codex (OpenAI) 与 GitHub 的登录、API / Agent 请求及资源下载通过本地 **SOCKS5 / HTTP** 代理转发。
 
@@ -9,7 +9,7 @@
 - **v2fly GeoSite 规则库搜索与自定义添加**：内置精选离线规则库与中英文别名搜索（支持服务名、中文别名与域名反查），可一键拉取更新完整 `v2fly/domain-list-community` (`dlc.dat` / `geosite.dat`) 或导入本地规则文件，将任意网站或软件一键加入加速列表。
 - **本地代理自动检测与连通测试**：一键扫描 Clash / Mihomo / Clash Verge / v2rayN / sing-box / NekoRay 等常见本地代理端口，支持用户名/密码认证，并可直接测试通过代理连接 `oauth2.googleapis.com` 的延迟。
 - **可选开机自动启动**：在设置中自由开关开机自启，通过 Windows 任务计划程序以管理员权限静默登录启动（免 UAC 弹窗），并支持开机等待本地代理就绪后自动加速及最小化到托盘。
-- **安全的 hosts 管理**：只修改带 `HarnessProxy` 标记的区块，首次修改自动备份；停止加速、退出程序或异常退出后再次启动时自动清理还原。内置转发回环检测与端口占用进程诊断。
+- **安全的 hosts 管理**：只修改带 `DeltaProxy` 标记的区块，首次修改自动备份；停止加速、退出程序或异常退出后再次启动时自动清理还原。内置转发回环检测与端口占用进程诊断。
 
 ## 快速使用
 
@@ -24,11 +24,11 @@
 
 ```powershell
 # 构建解决方案
-dotnet build HarnessProxy.sln -c Release
+dotnet build DeltaProxy.sln -c Release
 
 # 运行自动化测试（SNI 解析、SOCKS5/HTTP 握手、端到端转发、hosts 幂等性）
-dotnet run --project tests\HarnessProxy.Tests\HarnessProxy.Tests.csproj -c Release
+dotnet run --project tests\DeltaProxy.Tests\DeltaProxy.Tests.csproj -c Release
 
 # 发布单文件 exe 到 dist\
-dotnet publish src\HarnessProxy\HarnessProxy.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist
+dotnet publish src\DeltaProxy\DeltaProxy.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist
 ```
